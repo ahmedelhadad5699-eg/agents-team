@@ -38,7 +38,7 @@ body{
 .dot.on{background:var(--ok);box-shadow:0 0 0 3px rgba(104,211,145,.18)}
 .dot.off{background:var(--amber);box-shadow:0 0 0 3px rgba(246,173,85,.16)}
 
-.roster{display:flex;gap:8px;overflow-x:auto;padding:6px 16px 10px;scrollbar-width:none}
+.roster{display:flex;flex-wrap:wrap;gap:6px;padding:6px 16px 10px}
 .roster::-webkit-scrollbar{display:none}
 .chip{
   flex:0 0 auto;display:flex;align-items:center;gap:7px;background:var(--bg2);border:1px solid var(--line);
@@ -376,8 +376,9 @@ body{
 
     init: function (opts) {
       if (opts && opts.mode) this.mode = opts.mode;
-      var s = localStorage.getItem('team.seq');
-      this.seq = s ? parseInt(s, 10) || 0 : 0;
+      /* بنقرا سجل الغرفة من السيرفر من الأول، عشان اللي فات ميتوهش لما الصفحة تتفتح تاني */
+      this.seq = 0;
+      localStorage.removeItem('team.seq');
     },
 
     emit: function (ev) {
