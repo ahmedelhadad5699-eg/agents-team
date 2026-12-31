@@ -1,7 +1,7 @@
 // الفريق: غرفة واحدة، لوحة مشتركة، تحويلات بين الأعضاء، ومنسّق بيحل الخلافات.
 // كل خطوة هنا نداء حقيقي. لو عضو مش قادر، بيقولها في الغرفة وبيحوّل الشغل.
 
-import { routeJob } from './router.js?v=4';
+import { routeJob } from './router.js?v=5';
 import {
   ProviderError,
   memberAvailability,
@@ -13,8 +13,8 @@ import {
   callSpeech,
   callCompute,
   round
-} from './providers.js?v=4';
-import { uid, nowIso } from './util.js?v=4';
+} from './providers.js?v=5';
+import { uid, nowIso } from './util.js?v=5';
 
 export const LIMITS = { maxDepth: 3, maxSteps: 7, maxAsks: 2, maxVisits: 2 };
 export const OWNER_NAME = 'أحمد';
