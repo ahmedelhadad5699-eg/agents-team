@@ -557,7 +557,7 @@ export default {
         return json(out, 200, origin);
       }
       const target = new URL(req.url);
-      target.pathname = sub;
+      target.pathname = sub === '/keys' ? '/key' : sub;
       const r = await stub.fetch(new Request(target.toString(), {
         method:req.method,
         headers:req.headers,
