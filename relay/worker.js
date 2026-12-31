@@ -220,10 +220,18 @@ export class Room {
     if (p === '/artifact') {
       if (req.method === 'POST') {
         const body = await req.json().catch(() => ({}));
+        if (body.id) {
+          const ex = this.db.artifacts.find((x) => x.id === body.id);
+          if (!ex) return json({ error:{ code:'not_found' } }, 404);
+          if (body.link) ex.link = String(body.link).slice(0, 500);
+          if (body.title) ex.title = String(body.title).slice(0, 160);
+          await this.save();
+          return json({ ok:true, id:ex.id, link:ex.link || null });
+        }
         const title = String(body.title || 'مخرج').slice(0, 160);
         const bodyText = String(body.body || '').slice(0, 60000);
         if (!bodyText.trim()) return json({ error:{ code:'empty' } }, 400);
-        const art = { id:uid('a'), ts:now, job:body.job || null, title:title, kind:String(body.kind || 'md').slice(0, 10), body:bodyText, member:body.member || null };
+        const art = { id:uid('a'), ts:now, job:body.job || null, title:title, kind:String(body.kind || 'md').slice(0, 10), body:bodyText, member:body.member || null, link:body.link ? String(body.link).slice(0, 500) : null };
         this.db.artifacts.push(art);
         if (this.db.artifacts.length > 60) this.db.artifacts = this.db.artifacts.slice(-40);
         const j = this.db.jobs.find((x) => x.id === body.job);
