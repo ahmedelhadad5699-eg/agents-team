@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1220">
+<title>فريق أحمد</title>
+<meta name="description" content="غرفة واحدة فيها وكلاء متخصصين، كل واحد بيعمل اللي هو شاطر فيه وبيتكلم معاك ومع بعض.">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icon.svg">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./assets/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <div class="brand-mark">ف</div>
+        <div class="brand-text">
+          <div class="brand-title">فريق أحمد</div>
+          <div class="brand-sub">وكلاء متخصصين في غرفة واحدة</div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="status" class="pill" style="display:none">…</span>
+        <button class="icon-btn" id="board-btn" aria-label="اللوحة المشتركة">🗂️</button>
+        <button class="icon-btn" id="settings-btn" aria-label="الإعدادات">⚙️</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="members" id="members" aria-label="أعضاء الفريق"></nav>
+
+  <main class="room" id="room" aria-live="polite"></main>
+
+  <div class="composer">
+    <div class="to-line" id="to-line"></div>
+    <div class="input-row">
+      <textarea id="input" rows="1" placeholder="اكتب طلبك…" enterkeyhint="send"></textarea>
+      <button class="send" id="send">ابعت</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="sheet" role="dialog" aria-modal="true">
+  <div class="sheet-bg"></div>
+  <div class="sheet">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+      <h2 id="sheet-title" style="margin:0;flex:1">الإعدادات</h2>
+      <button class="icon-btn" id="sheet-close" aria-label="إغلاق">✕</button>
+    </div>
+    <div id="sheet-body"></div>
+  </div>
+</div>
+
+<script type="module" src="./assets/js/app.js"></script>
+</body>
+</html>
