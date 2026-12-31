@@ -1,6 +1,6 @@
-import { storageGet, storageSet, escapeHtml, renderRichText, timeLabel, toArabicDigits, uid } from './util.js?v=3';
-import { memberAvailability, isAvailable } from './providers.js?v=3';
-import { runJob, resolveMember, OWNER_NAME } from './team.js?v=3';
+import { storageGet, storageSet, escapeHtml, renderRichText, timeLabel, toArabicDigits, uid } from './util.js?v=4';
+import { memberAvailability, isAvailable } from './providers.js?v=4';
+import { runJob, resolveMember, OWNER_NAME } from './team.js?v=4';
 
 const K_KEYS = 'team.v1.keys';
 const K_SETTINGS = 'team.v1.settings';
