@@ -383,7 +383,14 @@ export async function callCompute(provider, text, env = {}) {
       ok: true,
       value,
       expression: pct[1] + '% من ' + pct[2],
-      steps: [`${pct[1]}% = ${pct[1]}/100`, `${pct[1]}/100 × ${pct[2]} = ${round(value)}`]
+      display: {
+        expression: arabizeDigits(pct[1]) + '٪ من ' + arabizeDigits(pct[2]),
+        value: arabizeDigits(round(value))
+      },
+      steps: [
+        arabizeDigits(pct[1]) + '٪ = ' + arabizeDigits(pct[1]) + '/١٠٠',
+        arabizeDigits(pct[1]) + '/١٠٠ × ' + arabizeDigits(pct[2]) + ' = ' + arabizeDigits(round(value))
+      ]
     };
   }
 
@@ -399,7 +406,14 @@ export async function callCompute(provider, text, env = {}) {
         ok: true,
         value,
         expression: conv[1] + ' ' + conv[2] + ' → ' + conv[3],
-        steps: [`${conv[1]} × ${from.factor} = ${round(base)} (الوحدة الأساسية)`, `${round(base)} ÷ ${to.factor} = ${round(value)}`]
+        display: {
+          expression: arabizeDigits(conv[1]) + ' ' + conv[2] + ' = ',
+          value: arabizeDigits(round(value)) + ' ' + conv[3]
+        },
+        steps: [
+          arabizeDigits(conv[1]) + ' × ' + arabizeDigits(from.factor) + ' = ' + arabizeDigits(round(base)),
+          arabizeDigits(round(base)) + ' ÷ ' + arabizeDigits(to.factor) + ' = ' + arabizeDigits(round(value))
+        ]
       };
     }
   }
@@ -417,10 +431,20 @@ export async function callCompute(provider, text, env = {}) {
   try {
     const value = evalRpn(toRpn(tokenize(expr)));
     if (!Number.isFinite(value)) return { ok: false, reason: 'الناتج مش رقم حقيقي' };
-    return { ok: true, value, expression: expr, steps: [`${expr} = ${round(value)}`] };
+    return {
+      ok: true,
+      value,
+      expression: expr,
+      display: { expression: arabizeDigits(expr), value: arabizeDigits(round(value)) },
+      steps: [arabizeDigits(expr) + ' = ' + arabizeDigits(round(value))]
+    };
   } catch (err) {
     return { ok: false, reason: 'مقدرتش أحسب: ' + err.message };
   }
+}
+
+export function arabizeDigits(s) {
+  return String(s).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 }
 
 export function round(n, digits = 6) {
