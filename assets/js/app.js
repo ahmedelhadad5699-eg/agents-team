@@ -1,6 +1,6 @@
-import { storageGet, storageSet, escapeHtml, renderRichText, timeLabel, toArabicDigits, uid } from './util.js';
-import { memberAvailability, isAvailable } from './providers.js';
-import { runJob, resolveMember, OWNER_NAME } from './team.js';
+import { storageGet, storageSet, escapeHtml, renderRichText, timeLabel, toArabicDigits, uid } from './util.js?v=3';
+import { memberAvailability, isAvailable } from './providers.js?v=3';
+import { runJob, resolveMember, OWNER_NAME } from './team.js?v=3';
 
 const K_KEYS = 'team.v1.keys';
 const K_SETTINGS = 'team.v1.settings';
@@ -166,10 +166,14 @@ function renderMessage(m, live = false) {
   if (m.kind === 'route' || m.kind === 'why' || m.kind === 'decision' || m.kind === 'warning') {
     if (m.kind !== 'why') clearPending(m.from);
     const cls = m.kind === 'decision' ? 'decision' : m.kind === 'warning' ? 'warning' : '';
+    const needsKey = /مفتاح|الحد المجاني|مش متاح/.test(m.text || '');
     const node = document.createElement('div');
     node.className = 'event ' + cls;
-    node.innerHTML = `<span class="k">${m.kind === 'warning' ? '⚠️' : m.kind === 'decision' ? '🧭' : '🧭'}</span>
-      <span class="route-txt">${escapeHtml(m.text)}</span>`;
+    node.innerHTML = `<span class="k">${m.kind === 'warning' ? '⚠️' : '🧭'}</span>
+      <span class="route-txt">${escapeHtml(m.text)}</span>
+      ${needsKey ? '<button class="mini-btn" data-open-settings>ضيف مفتاح</button>' : ''}`;
+    const btn = node.querySelector('[data-open-settings]');
+    if (btn) btn.addEventListener('click', openSettings);
     el.room.appendChild(node);
     scrollDown();
     return;
