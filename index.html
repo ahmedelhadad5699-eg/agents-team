@@ -182,7 +182,17 @@ body{
   ];
 
   /* حالة تسجيل الدخول على موقع كل وكيل، متأكدة من المتصفح: in = داخل بحسابه، guest = شات من غير حساب، out = محتاج تسجيل دخول */
-  var LOGIN = { gemini:'in', chatgpt:'in', deepseek:'out', kimi:'guest', qwen:'out', glm:'in', claude:'out', coze:'out', manus:'out' };
+  var LOGIN = {
+    gemini:'in',      /* جربته ورد فعلًا في الغرفة */
+    chatgpt:'in',     /* داخل بحسابه، الشات جاهز */
+    deepseek:'in',    /* داخل بحساب المشروع بعد تأكيد الميلاد */
+    kimi:'guest',     /* بيرد من غير حساب */
+    qwen:'blocked',   /* الموقع نفسه رافض المتصفح على كل الإعدادات */
+    glm:'in',         /* داخل بحسابه */
+    claude:'verify',  /* داخل، بس الردود موقوفة لحد توثيق الهوية */
+    coze:'unknown',   /* الصفحة مش بتحمّل من هنا */
+    manus:'out'       /* محتاج تسجيل دخول */
+  };
   MEMBERS.forEach(function (m) { m.login = LOGIN[m.id] || 'out'; });
 
   var ALIASES = {
@@ -634,6 +644,9 @@ body{
     if (R.mode !== 'bridge') return { ready:true, text:'مفتاح على الريلاي' };
     if (!driver.online) return { ready:false, text:'مستني المتصفح' };
     if (m.login === 'out') return { ready:false, text:'محتاج تسجيل دخول' };
+    if (m.login === 'blocked') return { ready:false, text:'الموقع رافض المتصفح' };
+    if (m.login === 'verify') return { ready:false, text:'مسجل دخول — محتاج توثيق هوية' };
+    if (m.login === 'unknown') return { ready:false, text:'مش عارف حالته' };
     if (m.login === 'guest') return { ready:true, text:'شغال كزائر' };
     return { ready:true, text:'متوصل بحسابه' };
   }
