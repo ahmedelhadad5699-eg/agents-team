@@ -154,6 +154,9 @@ body{
 .art-actions .art-dl{flex:1}
 .art-dl.ghost{background:#1c2b4d;color:#dfe6ff;border:1px solid #33406b}
 
+.chip.srv{border-color:#2f5d47}
+.chip.srv .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(104,211,145,.18)}
+
 </style>
 </head>
 <body>
@@ -681,6 +684,7 @@ body{
   var memList = $('#memList'), memForm = $('#memForm'), memInput = $('#memInput'), notifyBtn = $('#notifyBtn');
   var artModal = $('#artModal'), artTitle = $('#artTitle'), artBody = $('#artBody'), artDownload = $('#artDownload');
   var driver = { online:false, last:0 };
+  var serverMembers = {};   /* وكيل بمفتاح على الريلاي = بيرد فورًا من غير متصفح */
   var currentPlan = null, seenDone = {}, memory = [];
 
   function esc(s) {
@@ -830,7 +834,7 @@ body{
   }
   function chipFor(m) {
     var st = stateOf(m);
-    return '<div class="chip' + (st.ready ? '' : ' dim') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
+    return '<div class="chip' + (st.ready ? '' : ' dim') + (st.server ? ' srv' : '') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
       esc(m.name) + ' <small>' + esc(m.role) + '</small></div>';
   }
   function renderRoster() { rosterEl.innerHTML = A.MEMBERS.map(chipFor).join(''); }
@@ -916,6 +920,14 @@ body{
   });
 
   /* ---------- تشغيل ---------- */
+  function loadHealth() {
+    fetch(A.RELAY + '/health').then(function (r) { return r.json(); }).then(function (j) {
+      var p = (j && j.providers) || {};
+      Object.keys(p).forEach(function (id) { if (p[id] && p[id].configured) serverMembers[id] = true; });
+      renderRoster(); renderMembers();
+    }).catch(function () {});
+  }
+
   var savedMode = localStorage.getItem('team.mode');
   R.init({ mode: savedMode === 'api' ? 'api' : 'bridge' });
   R.onEvent = renderEvent;
@@ -923,6 +935,7 @@ body{
   R.onState = function (st) { renderPlan(); renderArts(); };
   modeUI();
   renderEvent({ type:'note', text:'الغرفة دي فيها وكلاء حقيقيين. كل رد جاي من شات الوكيل نفسه، ومفيش رد بيتولّد هنا.' });
+  loadHealth();
   R.startPolling(400);
 })();
 
