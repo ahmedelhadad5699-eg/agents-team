@@ -108,6 +108,48 @@ body{
 
 .msg.sys.queued{border-style:solid;border-color:#3a4a7a;color:#cfd8ff}
 
+/* خطة الشغل */
+.plan{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 16px 8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:#0f1730;font-size:11.5px;color:var(--dim)}
+.plan-tag{color:var(--teal);font-weight:600;margin-inline-end:4px}
+.step{display:inline-flex;align-items:center;gap:5px;background:#16203c;border:1px solid #24345c;border-radius:999px;padding:3px 9px;color:#c9d4f5}
+.step b{color:var(--dim);font-weight:600}
+.step i{font-style:normal;color:var(--dim)}
+.step.doing{border-color:#3a6ea5;color:#dce9ff}
+.step.doing i{color:var(--teal)}
+.step.done{border-color:#2f5d47;color:#bfe8d2}
+.step.done i{color:var(--ok)}
+.step.failed{border-color:#5b2b32;color:#f3b9b9}
+.step.failed i{color:var(--red)}
+.step.skipped{opacity:.55}
+.arrow{color:#2f3d63}
+
+/* المخرجات */
+.arts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 16px 6px}
+.arts-tag{color:var(--amber);font-size:11.5px;font-weight:600}
+.art-chip{background:#1b2340;border:1px solid #33406b;color:#dfe6ff;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer}
+.art-chip:active{transform:scale(.98)}
+.art-modal{position:fixed;inset:0;background:rgba(4,7,16,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:30;padding:14px}
+.art-modal[hidden]{display:none}
+.art-inner{background:var(--bg2);border:1px solid var(--line);border-radius:18px;max-width:760px;width:100%;max-height:84vh;display:flex;flex-direction:column;padding:14px}
+.art-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.art-head h2{margin:0;font-size:16px}
+.art-inner pre{white-space:pre-wrap;word-break:break-word;overflow:auto;flex:1;background:#0d1428;border:1px solid var(--line);border-radius:12px;padding:12px;font-family:inherit;font-size:13.5px;line-height:1.7;margin:10px 0}
+.art-dl{display:inline-block;text-align:center;background:linear-gradient(180deg,#57e0d2,#37b7ab);color:#06231f;border-radius:12px;padding:10px;font-weight:600;text-decoration:none}
+
+/* الذاكرة */
+.mem{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+.mem h3{margin:0 0 4px;font-size:14px}
+.mem-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:190px;overflow:auto}
+.mem-list li{display:flex;gap:8px;align-items:flex-start;background:#0f1730;border:1px solid var(--line);border-radius:10px;padding:7px 10px;font-size:12.5px}
+.mem-list li span{flex:1}
+.mem-del{background:transparent;border:0;color:var(--dim);font-size:18px;line-height:1;cursor:pointer}
+.mem-empty{color:var(--dim);font-size:12px;border:0;background:transparent}
+.mem-form{display:flex;gap:6px}
+.mem-form input{flex:1;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;color:var(--txt);font:inherit;font-size:13px;outline:none}
+.mem-form button{background:#233054;border:1px solid #33406b;color:#dfe6ff;border-radius:10px;padding:0 14px;font:inherit;font-size:13px;cursor:pointer}
+.notify{width:100%;margin-bottom:12px;background:#1c2b4d;border:1px solid #33406b;color:#dfe6ff;border-radius:12px;padding:10px;font:inherit;font-size:13px;cursor:pointer}
+.stepno{font-size:10.5px;color:var(--teal);border:1px solid #2b4a5c;border-radius:999px;padding:1px 7px}
+
 </style>
 </head>
 <body>
@@ -124,7 +166,11 @@ body{
 
 <section id="roster" class="roster" aria-label="الفريق"></section>
 
+<div id="plan" class="plan" hidden aria-label="خطة الشغل"></div>
+
 <main id="room" class="room" aria-live="polite"></main>
+
+<div id="arts" class="arts" hidden aria-label="مخرجات"></div>
 
 <div id="hint" class="hint" hidden></div>
 
@@ -142,7 +188,17 @@ body{
     </div>
     <p id="modeLine" class="mode-line"></p>
     <ul id="memberList" class="member-list"></ul>
+    <div class="mem">
+      <h3>اللي الغرفة فاكره</h3>
+      <p class="fine">حاجات عن شغلك وقراراتك، بتتخزن على الريلاي وبتتبعت للوكيل مع كل طلب.</p>
+      <ul id="memList" class="mem-list"></ul>
+      <form id="memForm" class="mem-form">
+        <input id="memInput" type="text" placeholder="افتكر إن… (قناة، متجر، قرار)">
+        <button type="submit">ضيف</button>
+      </form>
+    </div>
     <div class="sheet-foot">
+      <button id="notifyBtn" class="notify" type="button">شغّل إشعار الموبايل لما الرد يخلص</button>
       <label class="switch">
         <input type="checkbox" id="modeToggle">
         <span>استخدم المفاتيح بدل المتصفح (اختياري)</span>
@@ -151,6 +207,14 @@ body{
     </div>
   </div>
 </section>
+
+<div id="artModal" class="art-modal" hidden>
+  <div class="art-inner">
+    <div class="art-head"><h2 id="artTitle">مخرج</h2><button id="artClose" class="x" type="button">×</button></div>
+    <pre id="artBody"></pre>
+    <a id="artDownload" class="art-dl" download="artifact.md">نزّل الملف</a>
+  </div>
+</div>
 
 <script>
 /* الفريق: كل عضو هنا وكيل حقيقي، ليه موقع ودور. مفيش عضو مخترع ومفيش رد بديل. */
@@ -363,15 +427,54 @@ body{
     return detail ? base + ' — ' + String(detail).slice(0, 220) : base;
   }
 
+
+  /* ---------- خطة الشغل: أكتر من وكيل على نفس الطلب ---------- */
+  function usable(id) {
+    var m = memberById(id);
+    return !!m && (m.login === 'in' || m.login === 'guest');
+  }
+  function pick(cap, exclude) {
+    var order = ORDER[cap] || ORDER.general;
+    for (var i = 0; i < order.length; i++) {
+      if (exclude.indexOf(order[i]) >= 0) continue;
+      if (usable(order[i])) return order[i];
+    }
+    for (var k = 0; k < order.length; k++) if (exclude.indexOf(order[k]) < 0) return order[k];
+    return null;
+  }
+
+  /* خطة من ٣ خطوات: واحد يبدأ، واحد يكمّل أو يجاوب سؤاله، واحد يراجع.
+     في البحث بنشغّل اتنين بالتوازي وبعدهم خطوة تجميع. */
+  function planFor(text) {
+    var r = route(text);
+    var steps = [];
+    if (r.capability === 'research' && usable(r.chain[1])) {
+      var a = r.chain[0], b = r.chain[1];
+      steps.push({ id:'s1', member:a, title:'يدوّر ويجيب المادة', kind:'work', group:1 });
+      steps.push({ id:'s2', member:b, title:'يدوّر من ناحية تانية (بالتوازي)', kind:'work', group:1 });
+      steps.push({ id:'s3', member:a, title:'يجمع الاتنين في جواب واحد', kind:'merge', group:2 });
+      var rev1 = pick('research', [a, b]) || 'gemini';
+      steps.push({ id:'s4', member:rev1, title:'يراجع ويصحّح', kind:'review', group:3 });
+    } else {
+      var second = pick(r.capability === 'code' ? 'code' : (r.capability === 'write' ? 'write' : r.capability), [r.primary]) || pick('general', [r.primary]);
+      var rev = pick('research', [r.primary, second]) || pick('general', [r.primary, second]);
+      steps.push({ id:'s1', member:r.primary, title:'يبدأ الشغل', kind:'work', group:1 });
+      if (second) steps.push({ id:'s2', member:second, title:'يكمّل أو يجاوب سؤال الأول', kind:'assist', group:2, optional:true });
+      if (rev) steps.push({ id:'s3', member:rev, title:'يراجع ويصحّح', kind:'review', group:3 });
+    }
+    return { capability:r.capability, reason:r.reason, primary:r.primary, chain:r.chain, steps:steps };
+  }
+
   global.Agents = {
     RELAY: RELAY, MEMBERS: MEMBERS, CAP_LABEL: CAP_LABEL, ORDER: ORDER,
     norm: norm, memberById: memberById, route: route, parseProtocol: parseProtocol,
-    systemFor: systemFor, errText: errText, rosterLine: rosterLine
+    systemFor: systemFor, errText: errText, rosterLine: rosterLine,
+    planFor: planFor, usable: usable, pick: pick
   };
 })(typeof window !== 'undefined' ? window : globalThis);
 
-/* الغرفة: بتوزّع الشغل على وكيل حقيقي، وبتحكي في الغرفة مين رد ومن فين، وليه اتحوّل لغيره.
-   وضعين: bridge (المتصفح بيدير الشاتات، مفيش مفاتيح) و api (الريلاي بمفاتيح). */
+/* الغرفة: طلب → خطة على أكتر من وكيل → الطابور → الدرايفر (متصفح) → أحداث في الغرفة.
+   مفيش أي نص بيتولّد هنا: كل كلام عضو جاي من شات موقعه. */
 (function (global) {
   'use strict';
   var A = global.Agents;
@@ -380,67 +483,60 @@ body{
     mode: 'bridge',
     onEvent: null,
     onDriver: null,
+    onState: null,
     seq: 0,
     job: null,
+    jobs: [],
+    artifacts: [],
+    memory: [],
     polling: false,
     stopped: false,
     timer: null,
 
     init: function (opts) {
       if (opts && opts.mode) this.mode = opts.mode;
-      /* بنقرا سجل الغرفة من السيرفر من الأول، عشان اللي فات ميتوهش لما الصفحة تتفتح تاني */
       this.seq = 0;
-      localStorage.removeItem('team.seq');
     },
 
-    emit: function (ev) {
-      if (typeof this.onEvent === 'function') this.onEvent(ev);
-    },
-
-    setDriver: function (d) {
-      if (typeof this.onDriver === 'function') this.onDriver(d || { online:false });
-    },
+    emit: function (ev) { if (typeof this.onEvent === 'function') this.onEvent(ev); },
+    setDriver: function (d) { if (typeof this.onDriver === 'function') this.onDriver(d || { online:false }); },
+    setState: function (st) { if (typeof this.onState === 'function') this.onState(st); },
 
     stop: function () {
       this.stopped = true;
       if (this.mode === 'api' && this.abort) this.abort.abort();
       if (this.mode === 'bridge' && this.job) {
-        fetch(A.RELAY + '/q/cancel', { method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({ job:this.job }) }).catch(function () {});
+        fetch(A.RELAY + '/q/cancel', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ job:this.job }) }).catch(function () {});
       }
       this.emit({ type:'note', text:'وقفت الشغل.', meta:{ kind:'info' } });
     },
 
     send: function (text) {
-      var self = this;
       this.stopped = false;
       this.emit({ type:'user', text:text });
-      var plan = A.route(text);
+      var plan = A.planFor(text);
       if (this.mode === 'api') return this.runApi(text, plan);
       return this.runBridge(text, plan);
     },
 
-    /* ---------- وضع المتصفح: الطلب بيروح طابور، والمتصفح بيرد بالوكيل الحقيقي ---------- */
+    /* ---------- وضع المتصفح ---------- */
     runBridge: function (text, plan) {
       var self = this;
-      this.emit({ type:'note', text:'الشغل رايح لـ ' + A.memberById(plan.primary).name + ' — ' + plan.reason, meta:{ kind:'route' } });
       return fetch(A.RELAY + '/q/send', {
         method:'POST', headers:{'content-type':'application/json'},
-        body: JSON.stringify({ text:text, plan:{ primary:plan.primary, capability:plan.capability, chain:plan.chain } })
+        body: JSON.stringify({ text:text, plan:plan })
       }).then(function (r) { return r.json(); }).then(function (j) {
         if (!j || !j.job) throw new Error((j && j.error && j.error.message) || 'الطابور مش راضي يستقبل');
         self.job = j.job;
         if (typeof j.seq === 'number' && j.seq > self.seq) self.bump(j.seq - 1);
-        self.startPolling(1500);
+        self.startPolling(1200);
         return j;
       }).catch(function (e) {
         self.emit({ type:'note', warn:true, text:'الطلب مخرجش: ' + (e && e.message ? e.message : 'مشكلة في الشبكة'), meta:{ kind:'fail' } });
       });
     },
 
-    bump: function (n) {
-      this.seq = Math.max(this.seq, n);
-      localStorage.setItem('team.seq', String(this.seq));
-    },
+    bump: function (n) { this.seq = Math.max(this.seq, n); },
 
     startPolling: function (delay) {
       var self = this;
@@ -448,36 +544,51 @@ body{
       this.polling = true;
       var tick = function () {
         self.poll().catch(function () {}).then(function () {
-          var wait = self.job ? 2200 : 12000;
-          self.timer = setTimeout(tick, wait);
+          self.timer = setTimeout(tick, self.job ? 2200 : 10000);
         });
       };
-      this.timer = setTimeout(tick, delay || 1200);
+      this.timer = setTimeout(tick, delay || 1000);
     },
 
     poll: function () {
       var self = this;
       return fetch(A.RELAY + '/q/events?since=' + this.seq).then(function (r) { return r.json(); }).then(function (j) {
         if (j.driver) self.setDriver(j.driver);
-        var evs = (j.events || []);
+        var evs = j.events || [];
         for (var i = 0; i < evs.length; i++) {
           var ev = evs[i];
-          if (ev.job && self.job && ev.job !== self.job) continue;
+          if (ev.job && self.job && ev.job !== self.job && ev.type !== 'agent') { /* من طلب تاني */ }
           self.emit(ev);
-          if (ev.type === 'done') self.job = null;
+          if (ev.type === 'done' && ev.job === self.job) self.job = null;
         }
         if (typeof j.next === 'number' && j.next > self.seq) self.bump(j.next);
+        if (Array.isArray(j.jobs)) self.jobs = j.jobs;
+        if (Array.isArray(j.artifacts)) self.artifacts = j.artifacts;
+        self.setState({ jobs:self.jobs, artifacts:self.artifacts, memoryCount:j.memoryCount || 0 });
       });
     },
 
-    /* ---------- وضع المفاتيح: الريلاي بيكلم المزوّدين بمفاتيح متخزنة عنده ---------- */
+    loadMemory: function () {
+      return fetch(A.RELAY + '/q/memory').then(function (r) { return r.json(); }).then(function (j) { return j.memory || []; });
+    },
+    addMemory: function (text) {
+      return fetch(A.RELAY + '/q/memory', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ text:text, source:'user' }) }).then(function (r) { return r.json(); });
+    },
+    delMemory: function (id) {
+      return fetch(A.RELAY + '/q/memory/delete', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ id:id }) }).then(function (r) { return r.json(); });
+    },
+    getArtifact: function (id) {
+      return fetch(A.RELAY + '/q/artifact?id=' + encodeURIComponent(id)).then(function (r) { return r.json(); }).then(function (j) { return j.artifact; });
+    },
+
+    /* ---------- وضع المفاتيح (اختياري) ---------- */
     runApi: function (text, plan) {
       var self = this;
       this.abort = new AbortController();
       var visited = {};
       var depth = 0;
-      var chain = plan.chain.slice();
-      var memberId = chain[0];
+      var chain = (plan.chain || []).slice();
+      var memberId = plan.primary;
 
       function callMember(id, messages) {
         var m = A.memberById(id);
@@ -496,7 +607,7 @@ body{
         });
       }
 
-      function step(id, messages) {
+      function step(id, messages, stepId) {
         if (self.stopped) return Promise.resolve();
         if (!id) { self.emit({ type:'note', warn:true, text:'مفيش وكيل فاضي للشغل ده.', meta:{ kind:'fail' } }); return Promise.resolve(); }
         visited[id] = true;
@@ -506,50 +617,55 @@ body{
           if (proto && proto.type === 'ask' && depth < 2 && !visited[proto.to]) {
             depth++;
             var asked = A.memberById(proto.to);
-            if (!asked) { return finish(out); }
+            if (!asked) return finish(out, stepId);
             self.emit({ type:'note', text:m.name + ' سأل ' + asked.name + ': ' + proto.q, meta:{ kind:'ask' } });
             return callMember(proto.to, [{ role:'user', content:proto.q }]).then(function (ans) {
               self.emit({ type:'agent', member:proto.to, text:ans.text, meta:{ via:asked.site, ms:ans.ms, asked:true } });
               return step(id, messages.concat([
                 { role:'assistant', content:out.text },
                 { role:'user', content:'رد ' + asked.name + ' عليك:\n' + ans.text + '\nكمّل وادّي أحمد الجواب النهائي.' }
-              ]));
+              ]), stepId);
             }).catch(function (e) {
               self.emit({ type:'note', warn:true, text:asked.name + ' مش قادر يرد: ' + e.message, meta:{ kind:'fail' } });
-              return finish(out);
+              return finish(out, stepId);
             });
           }
           if (proto && proto.type === 'handoff' && !visited[proto.to]) {
             var to = A.memberById(proto.to);
             if (to) {
               self.emit({ type:'note', text:m.name + ' حوّل الشغل لـ ' + to.name + (proto.why ? ' — ' + proto.why : ''), meta:{ kind:'ask' } });
-              return step(proto.to, [{ role:'user', content:proto.subjob || messages[0].content }]);
+              return step(proto.to, [{ role:'user', content:proto.subjob || messages[0].content }], stepId);
             }
           }
-          return finish(out);
+          return finish(out, stepId);
         }).catch(function (e) {
           self.emit({ type:'note', warn:true, text:m.name + ' مش قادر يرد: ' + e.message, meta:{ kind:'fail' } });
           var next = chain.filter(function (x) { return !visited[x]; })[0];
-          if (next) {
-            self.emit({ type:'note', text:'الشغل رايح لـ ' + A.memberById(next).name + '.', meta:{ kind:'route' } });
-            return step(next, messages);
-          }
+          if (next) return step(next, messages, stepId);
           self.emit({ type:'note', warn:true, text:'مفيش وكيل تاني ياخد الشغل ده دلوقتي.', meta:{ kind:'fail' } });
         });
       }
 
-      function finish(out) {
-        self.emit({ type:'agent', member:memberId, text:out.text, meta:{ via:A.memberById(memberId).site, ms:out.ms, model:out.model } });
+      function finish(out, stepId) {
+        self.emit({ type:'agent', member:memberId, step:stepId || null, text:out.text, meta:{ via:A.memberById(memberId).site, ms:out.ms, model:out.model } });
       }
 
-      return step(memberId, [{ role:'user', content:text }]);
+      var p = step(memberId, [{ role:'user', content:text }], plan.steps && plan.steps[0] ? plan.steps[0].id : null);
+      if (plan.steps && plan.steps[2]) {
+        p = p.then(function () {
+          var rev = plan.steps[2].member;
+          self.emit({ type:'note', text:'المراجعة عند ' + (A.memberById(rev) || {}).name, meta:{ kind:'route' } });
+          return step(rev, [{ role:'user', content:'راجع الجواب ده بسرعة وقلّي لو فيه غلط أو ناقص:\n' + text }], plan.steps[2].id);
+        });
+      }
+      return p;
     }
   };
 
   global.Room = Room;
 })(typeof window !== 'undefined' ? window : globalThis);
 
-/* الواجهة: بترسم الغرفة والفريق وحالة المتصفح. مفيش أي نص بيتولّد هنا — كل رد جه من وكيل. */
+/* الواجهة: الغرفة، خطة الخطوات، المخرجات، الذاكرة، الإشعارات. مفيش نص بيتولّد هنا. */
 (function () {
   'use strict';
   var A = window.Agents, R = window.Room;
@@ -557,66 +673,115 @@ body{
   var roomEl = $('#room'), rosterEl = $('#roster'), inputEl = $('#input'), sendBtn = $('#sendBtn');
   var stopBtn = $('#stopBtn'), hintEl = $('#hint'), sheet = $('#sheet'), memberList = $('#memberList');
   var driverDot = $('#driverDot'), driverText = $('#driverText'), modeLine = $('#modeLine');
-  var modeToggle = $('#modeToggle'), modeHelp = $('#modeHelp');
+  var modeToggle = $('#modeToggle'), modeHelp = $('#modeHelp'), planEl = $('#plan'), artsEl = $('#arts');
+  var memList = $('#memList'), memForm = $('#memForm'), memInput = $('#memInput'), notifyBtn = $('#notifyBtn');
+  var artModal = $('#artModal'), artTitle = $('#artTitle'), artBody = $('#artBody'), artDownload = $('#artDownload');
   var driver = { online:false, last:0 };
+  var currentPlan = null, seenDone = {}, memory = [];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c];
     });
   }
-  function fmtTime(ts) {
-    try { return new Date(ts || Date.now()).toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' }); } catch (e) { return ''; }
-  }
+  function fmtTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' }); } catch (e) { return ''; } }
   function scrollDown() { roomEl.scrollTop = roomEl.scrollHeight; }
 
-  var thinkingEl = null, queuedEl = null;
-  function clearQueued() {
-    if (queuedEl && queuedEl.parentNode) queuedEl.parentNode.removeChild(queuedEl);
-    queuedEl = null;
+  /* ---------- خطة الخطوات ---------- */
+  function stepLabel(s) {
+    var m = A.memberById(s.member) || { name:s.member };
+    return m.name + ' — ' + s.title;
   }
+  function renderPlan() {
+    var job = R.jobs && R.jobs[0];
+    var steps = (job && job.steps && job.steps.length) ? job.steps : (currentPlan ? currentPlan.steps : null);
+    if (!steps || !steps.length) { planEl.hidden = true; return; }
+    var mark = { todo:'○', doing:'●', done:'✓', failed:'✕', skipped:'–' };
+    planEl.hidden = false;
+    planEl.innerHTML = '<span class="plan-tag">خطة الشغل</span>' + steps.map(function (s, i) {
+      var st = s.state || 'todo';
+      return '<span class="step ' + st + '"><b>' + (i + 1) + '</b> ' + esc(stepLabel(s)) +
+        ' <i>' + (mark[st] || '○') + '</i></span>';
+    }).join('<span class="arrow">←</span>');
+  }
+
+  /* ---------- المخرجات ---------- */
+  function renderArts() {
+    var list = (R.artifacts || []).slice(0, 6);
+    if (!list.length) { artsEl.hidden = true; return; }
+    artsEl.hidden = false;
+    artsEl.innerHTML = '<span class="arts-tag">مخرجات جاهزة</span>' + list.map(function (a) {
+      return '<button class="art-chip" data-id="' + esc(a.id) + '" type="button">📄 ' + esc(a.title) + '</button>';
+    }).join('');
+  }
+  function openArtifact(id) {
+    R.getArtifact(id).then(function (a) {
+      if (!a) return;
+      artTitle.textContent = a.title;
+      artBody.textContent = a.body;
+      var blob = new Blob([a.body], { type:'text/plain;charset=utf-8' });
+      artDownload.href = URL.createObjectURL(blob);
+      artDownload.download = (a.title || 'artifact').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 60) + '.md';
+      artModal.hidden = false;
+    });
+  }
+
+  /* ---------- الذاكرة ---------- */
+  function renderMemory() {
+    if (!memory.length) { memList.innerHTML = '<li class="mem-empty">لسه مفيش حاجة محفوظة.</li>'; return; }
+    memList.innerHTML = memory.slice(-20).reverse().map(function (m) {
+      return '<li><span>' + esc(m.text) + '</span><button class="mem-del" data-id="' + esc(m.id) + '" type="button">×</button></li>';
+    }).join('');
+  }
+  function refreshMemory() { R.loadMemory().then(function (list) { memory = list; renderMemory(); }).catch(function () {}); }
+
+  /* ---------- رسائل الغرفة ---------- */
+  var thinkingEl = null, queuedEl = null;
+  function clearQueued() { if (queuedEl && queuedEl.parentNode) queuedEl.parentNode.removeChild(queuedEl); queuedEl = null; }
+  function clearThinking() { if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl); thinkingEl = null; }
   function showQueued(plan) {
-    var m = A.memberById(plan && plan.primary) || null;
+    var m = A.memberById(plan && plan.primary);
     clearQueued();
     queuedEl = document.createElement('div');
     queuedEl.className = 'msg sys queued';
-    queuedEl.innerHTML = 'الطلب في الطابور — ' + (m ? '<b>' + esc(m.name) + '</b> ' : 'الوكيل ') +
-      'هيرد خلال ٥ دقايق. المتصفح هو اللي بيفتح شات الوكيل ويرجّع رده هنا.';
+    queuedEl.innerHTML = 'الطلب في الطابور — ' + (m ? '<b>' + esc(m.name) + '</b> ' : '') +
+      'هيبدأ خلال ٥ دقايق، وبعده الخطوات اللي في الخطة. المتصفح هو اللي بيفتح شات الوكيل ويرجّع رده هنا.';
     roomEl.appendChild(queuedEl);
     scrollDown();
   }
-  function clearThinking() {
-    if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl);
-    thinkingEl = null;
-  }
   function showThinking(memberId, site) {
     var m = A.memberById(memberId) || { name:memberId || 'وكيل', role:'', site:site || '' };
-    if (!thinkingEl) {
-      thinkingEl = document.createElement('div');
-      thinkingEl.className = 'msg agent thinking';
-      roomEl.appendChild(thinkingEl);
-    }
-    thinkingEl.innerHTML = '<div class="head"><b>' + esc(m.name) + '</b>' +
-      '<span class="who-role">' + esc(m.role) + '</span>' +
+    if (!thinkingEl) { thinkingEl = document.createElement('div'); thinkingEl.className = 'msg agent thinking'; roomEl.appendChild(thinkingEl); }
+    thinkingEl.innerHTML = '<div class="head"><b>' + esc(m.name) + '</b><span class="who-role">' + esc(m.role) + '</span>' +
       '<span class="via">' + esc(site || m.site || '') + '</span></div>' +
-      '<div class="body"><span class="pulse"></span> بيسأل الموقع دلوقتي… <small>الرد من شات الوكيل نفسه، مش من هنا.</small></div>';
+      '<div class="body"><span class="pulse"></span> بيسأل الموقع دلوقتي… <small>الرد من شات الوكيل نفسه.</small></div>';
     scrollDown();
   }
 
+  function stepOf(jobId, stepId) {
+    var j = (R.jobs || []).filter(function (x) { return x.id === jobId; })[0];
+    if (!j || !stepId) return null;
+    var s = (j.steps || []).filter(function (x) { return x.id === stepId; })[0];
+    if (!s) return null;
+    return { index:(j.steps.indexOf(s) + 1), total:j.steps.length };
+  }
+
   function renderEvent(ev) {
-    var el = document.createElement('div');
     if (ev.type === 'thinking') { clearQueued(); showThinking(ev.member, ev.meta && ev.meta.via); return; }
     if (ev.type === 'agent' || ev.type === 'done') { clearThinking(); clearQueued(); }
+
+    var el = document.createElement('div');
     if (ev.type === 'user') {
       el.className = 'msg me';
       el.innerHTML = '<div class="head"><b>انت</b><span>' + fmtTime(ev.ts) + '</span></div><div class="body">' + esc(ev.text) + '</div>';
     } else if (ev.type === 'agent') {
       var m = A.memberById(ev.member) || { name:ev.member || 'وكيل', role:'', site:'' };
       var meta = ev.meta || {};
+      var st = stepOf(ev.job, ev.step);
       el.className = 'msg agent';
-      el.innerHTML =
-        '<div class="head"><b>' + esc(m.name) + '</b>' +
+      el.innerHTML = '<div class="head"><b>' + esc(m.name) + '</b>' +
         '<span class="who-role">' + esc(m.role) + '</span>' +
+        (st ? '<span class="stepno">خطوة ' + st.index + '/' + st.total + '</span>' : '') +
         (meta.via ? '<span class="via">' + esc(meta.via) + '</span>' : '') +
         (meta.ms ? '<span>' + Math.round(meta.ms / 100) / 10 + 'ث</span>' : '') +
         '</div><div class="body">' + esc(ev.text) + '</div>';
@@ -627,19 +792,26 @@ body{
     } else if (ev.type === 'done') {
       el.className = 'msg sys';
       el.innerHTML = 'خلص.';
-    } else {
-      return;
-    }
+      notifyIfHidden(ev);
+    } else { return; }
     roomEl.appendChild(el);
     scrollDown();
   }
 
-  function chipFor(m) {
-    var st = stateOf(m);
-    return '<div class="chip' + (st.ready ? '' : ' dim') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
-      esc(m.name) + ' <small>' + esc(m.role) + '</small></div>';
+  /* ---------- إشعار الموبايل ---------- */
+  function notifyIfHidden(ev) {
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      try { new Notification('فريق أحمد — الرد جاهز', { body:'افتح الغرفة تشوف رد الوكيل.', tag:'team-done' }); } catch (e) {}
+    }
+  }
+  function askNotify() {
+    if (!('Notification' in window)) { notifyBtn.textContent = 'المتصفح ده مش بيدعم الإشعارات'; return; }
+    Notification.requestPermission().then(function (p) {
+      notifyBtn.textContent = p === 'granted' ? 'الإشعارات شغالة ✓' : 'الإشعارات مرفوضة من المتصفح';
+    });
   }
 
+  /* ---------- الفريق ---------- */
   function stateOf(m) {
     if (R.mode !== 'bridge') return { ready:true, text:'مفتاح على الريلاي' };
     var base;
@@ -652,11 +824,12 @@ body{
     if (!driver.online) { base.waiting = true; base.text += ' · المتصفح مش متوصل'; }
     return base;
   }
-
-  function renderRoster() {
-    rosterEl.innerHTML = A.MEMBERS.map(chipFor).join('');
+  function chipFor(m) {
+    var st = stateOf(m);
+    return '<div class="chip' + (st.ready ? '' : ' dim') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
+      esc(m.name) + ' <small>' + esc(m.role) + '</small></div>';
   }
-
+  function renderRoster() { rosterEl.innerHTML = A.MEMBERS.map(chipFor).join(''); }
   function renderMembers() {
     memberList.innerHTML = A.MEMBERS.map(function (m) {
       var st = stateOf(m);
@@ -671,10 +844,8 @@ body{
     driverDot.className = 'dot ' + (driver.online ? 'on' : 'off');
     driverText.textContent = driver.online ? 'المتصفح متوصل' : 'بستنى المتصفح';
     if (driver.online) hintEl.hidden = true;
-    renderRoster();
-    renderMembers();
+    renderRoster(); renderMembers();
   }
-
   function showHint(html) { hintEl.innerHTML = html; hintEl.hidden = false; }
 
   function modeUI() {
@@ -684,12 +855,12 @@ body{
       ? 'دلوقتي: كل وكيل بيتكلم من شات موقعه بحسابك — من غير أي مفتاح.'
       : 'دلوقتي: الريلاي بيكلم الوكيل بمفتاح متخزن عنده، من غير ما يعدّي على الصفحة.';
     modeHelp.textContent = bridge
-      ? 'لو المتصفح مش متوصل، الطلب بيستنى في الطابور لحد ما يرجع، وبيبان في الغرفة إنه مستني.'
-      : 'المفاتيح على الريلاي بس. لو وكيل مش عنده مفتاح، بيقول كده والطلب بيروح للي بعده.';
+      ? 'لو المتصفح مش متوصل، الطلب بيستنى في الطابور لحد أول دورة، وبيبان في الغرفة إنه مستني.'
+      : 'المفاتيح على الريلاي بس.';
     renderRoster(); renderMembers();
   }
 
-  /* إرسال */
+  /* ---------- إرسال ---------- */
   function send() {
     var text = inputEl.value.trim();
     if (!text) return;
@@ -697,29 +868,24 @@ body{
     inputEl.style.height = 'auto';
     sendBtn.disabled = true;
     stopBtn.hidden = false;
-    var plan = A.route(text);
+    var plan = A.planFor(text);
+    currentPlan = plan;
     var p = R.send(text);
     if (p && p.then) p.then(function () { sendBtn.disabled = false; }).catch(function () { sendBtn.disabled = false; });
     else sendBtn.disabled = false;
     if (R.mode === 'bridge') {
       showQueued(plan);
-      if (!driver.online) {
-        showHint('المتصفح مش متوصل دلوقتي، فالطلب بيستنى في الطابور لحد أول دورة للدرايفر (كل ٥ دقايق).');
-      }
+      if (!driver.online) showHint('المتصفح مش متوصل دلوقتي، فالطلب بيستنى في الطابور لحد أول دورة للدرايفر (كل ٥ دقايق).');
     }
+    renderPlan();
   }
 
   sendBtn.addEventListener('click', function (e) { e.preventDefault(); send(); });
-  inputEl.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
-  });
-  inputEl.addEventListener('input', function () {
-    inputEl.style.height = 'auto';
-    inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px';
-  });
+  inputEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  inputEl.addEventListener('input', function () { inputEl.style.height = 'auto'; inputEl.style.height = Math.min(inputEl.scrollHeight, 140) + 'px'; });
   stopBtn.addEventListener('click', function () { R.stop(); stopBtn.hidden = true; sendBtn.disabled = false; });
 
-  $('#teamBtn').addEventListener('click', function () { sheet.hidden = false; modeUI(); });
+  $('#teamBtn').addEventListener('click', function () { sheet.hidden = false; modeUI(); refreshMemory(); });
   $('#closeSheet').addEventListener('click', function () { sheet.hidden = true; });
   sheet.addEventListener('click', function (e) { if (e.target === sheet) sheet.hidden = true; });
   modeToggle.addEventListener('change', function () {
@@ -727,12 +893,30 @@ body{
     localStorage.setItem('team.mode', R.mode);
     modeUI();
   });
+  notifyBtn.addEventListener('click', askNotify);
+  artsEl.addEventListener('click', function (e) {
+    var b = e.target.closest('.art-chip');
+    if (b) openArtifact(b.getAttribute('data-id'));
+  });
+  $('#artClose').addEventListener('click', function () { artModal.hidden = true; });
+  artModal.addEventListener('click', function (e) { if (e.target === artModal) artModal.hidden = true; });
+  memForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = memInput.value.trim();
+    if (!t) return;
+    R.addMemory(t).then(function () { memInput.value = ''; refreshMemory(); }).catch(function () {});
+  });
+  memList.addEventListener('click', function (e) {
+    var b = e.target.closest('.mem-del');
+    if (b) R.delMemory(b.getAttribute('data-id')).then(refreshMemory).catch(function () {});
+  });
 
-  /* تشغيل */
+  /* ---------- تشغيل ---------- */
   var savedMode = localStorage.getItem('team.mode');
   R.init({ mode: savedMode === 'api' ? 'api' : 'bridge' });
-  R.onEvent = function (ev) { renderEvent(ev); };
+  R.onEvent = renderEvent;
   R.onDriver = setDriver;
+  R.onState = function (st) { renderPlan(); renderArts(); };
   modeUI();
   renderEvent({ type:'note', text:'الغرفة دي فيها وكلاء حقيقيين. كل رد جاي من شات الوكيل نفسه، ومفيش رد بيتولّد هنا.' });
   R.startPolling(400);
