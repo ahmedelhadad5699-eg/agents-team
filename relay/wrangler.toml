@@ -1,0 +1,16 @@
+name = "agents-team-relay"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+# Secrets (Workers dashboard > Settings > Variables and Secrets, type Secret):
+#   DRIVER_TOKEN   — the token the browser driver uses on /q/event, /q/hello, /q/pending
+#   GROQ_KEY / GEMINI_KEY / DEEPSEEK_KEY / KIMI_KEY / ZAI_KEY / DASHSCOPE_KEY — optional, key mode only
+# No key or token ever lives in this repo or in the public page.
