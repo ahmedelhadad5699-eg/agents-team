@@ -9,7 +9,9 @@ const ALLOW_ORIGINS = [
 ];
 
 const PROVIDERS = {
-  groq:     { kind:'openai', url:'https://api.groq.com/openai/v1/chat/completions', key:'GROQ_KEY',     model:'llama-3.3-70b-versatile' },
+  groq:     { kind:'openai', url:'https://api.groq.com/openai/v1/chat/completions', key:'GROQ_KEY',     model:'openai/gpt-oss-120b' },
+  'groq-qwen': { kind:'openai', url:'https://api.groq.com/openai/v1/chat/completions', key:'GROQ_KEY',  model:'qwen/qwen3.8-27b' },
+  'groq-allam':{ kind:'openai', url:'https://api.groq.com/openai/v1/chat/completions', key:'GROQ_KEY',  model:'allam-2-7b' },
   deepseek: { kind:'openai', url:'https://api.deepseek.com/v1/chat/completions',    key:'DEEPSEEK_KEY', model:'deepseek-chat' },
   kimi:     { kind:'openai', url:'https://api.moonshot.ai/v1/chat/completions',     key:'KIMI_KEY',     model:'kimi-k2-0905-preview' },
   glm:      { kind:'openai', url:'https://api.z.ai/api/paas/v4/chat/completions',   key:'ZAI_KEY',      model:'glm-4.6' },
@@ -346,6 +348,8 @@ async function callGemini(p, key, body) {
 /* ---------------- التنفيذ على السيرفر (وكلاء بمفاتيح، رد فوري) ---------------- */
 const MEMBER_INFO = {
   groq:     { name:'Groq',     role:'الردّ السريع والمساعد العام' },
+  'groq-qwen':{ name:'Qwen (Groq)', role:'الترجمة' },
+  'groq-allam':{ name:'ALLaM (Groq)', role:'الكتابة بالعربي' },
   gemini:   { name:'Gemini',   role:'البحث والتحليل الطويل' },
   deepseek: { name:'DeepSeek', role:'البرمجة والكود' },
   kimi:     { name:'Kimi',     role:'قراءة الطويل وتلخيصه' },
