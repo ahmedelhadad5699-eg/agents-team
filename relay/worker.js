@@ -14,7 +14,8 @@ const PROVIDERS = {
   kimi:     { kind:'openai', url:'https://api.moonshot.ai/v1/chat/completions',     key:'KIMI_KEY',     model:'kimi-k2-0905-preview' },
   glm:      { kind:'openai', url:'https://api.z.ai/api/paas/v4/chat/completions',   key:'ZAI_KEY',      model:'glm-4.6' },
   qwen:     { kind:'openai', url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions', key:'DASHSCOPE_KEY', model:'qwen-plus' },
-  gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' }
+  gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' },
+  openrouter:{ kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'meta-llama/llama-3.3-70b-instruct:free' }
 };
 
 const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
@@ -344,7 +345,8 @@ const MEMBER_INFO = {
   deepseek: { name:'DeepSeek', role:'البرمجة والكود' },
   kimi:     { name:'Kimi',     role:'قراءة الطويل وتلخيصه' },
   glm:      { name:'GLM',      role:'الكتابة بالعربي' },
-  qwen:     { name:'Qwen',     role:'الترجمة' }
+  qwen:     { name:'Qwen',     role:'الترجمة' },
+  openrouter:{ name:'OpenRouter', role:'بوابة موديلات مجانية (بديل سريع)' }
 };
 
 async function roomFetch(stub, path, body) {
@@ -465,10 +467,10 @@ export default {
         'input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #26335a;background:#121a33;color:#fff;font:inherit}' +
         'button{background:#37b7ab;color:#06231f;font-weight:700;border:0}</style>' +
         '<h2>مفاتيح الغرفة</h2><p style="color:#8b98c4;font-size:13px">المفاتيح بتتخزن على الريلاي بس، ومش بتظهر في أي صفحة.</p>' +
-        '<input id="tok" placeholder="توكن الدرايفر"><input id="g" placeholder="GROQ_KEY"><input id="m" placeholder="GEMINI_KEY">' +
+        '<input id="tok" placeholder="توكن الدرايفر"><input id="g" placeholder="GROQ_KEY"><input id="m" placeholder="GEMINI_KEY"><input id="o" placeholder="OPENROUTER_KEY">' +
         '<button onclick="save()">احفظ</button><pre id="out" style="font-size:12px;color:#8b98c4"></pre>' +
         '<script>async function save(){const o=document.getElementById("out");const t=document.getElementById("tok").value.trim();' +
-        'const items=[["GROQ_KEY",document.getElementById("g").value.trim()],["GEMINI_KEY",document.getElementById("m").value.trim()]];' +
+        'const items=[["GROQ_KEY",document.getElementById("g").value.trim()],["GEMINI_KEY",document.getElementById("m").value.trim()],["OPENROUTER_KEY",document.getElementById("o").value.trim()]];' +
         'for(const [n,v] of items){if(!v)continue;const r=await fetch("/q/keys",{method:"POST",headers:{"content-type":"application/json","x-driver":t},body:JSON.stringify({name:n,value:v})});o.textContent+=n+": "+(r.ok?"تم":"فشل")+"\n";}}' +
         '</script></html>';
       return new Response(html, { status:200, headers:{ 'content-type':'text/html; charset=utf-8' } });
