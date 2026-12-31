@@ -48,6 +48,19 @@ function limited(ip, max) {
   return slot.n > (max || 40);
 }
 
+
+/* توكن الدرايفر: إما متغير DRIVER_TOKEN، أو بصمة SHA-256 بتاعته (البصمة آمنة تنشر). */
+const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
+
+async function driverOk(req, env) {
+  const tok = req.headers.get('x-driver') || '';
+  if (!tok) return false;
+  if (env && env.DRIVER_TOKEN) return tok === env.DRIVER_TOKEN;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tok));
+  const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex === DRIVER_SHA256;
+}
+
 /* ---------------- غرفة قوية الاتساق (Durable Object) ---------------- */
 export class Room {
   constructor(state, env) {
@@ -224,7 +237,7 @@ export default {
         const p = PROVIDERS[id];
         providers[id] = { configured: !!(env && env[p.key]), model:p.model, kind:p.kind };
       }
-      return json({ ok:true, service:'agents-team-relay', driverToken:!!(env && env.DRIVER_TOKEN), providers:providers }, 200, origin);
+      return json({ ok:true, service:'agents-team-relay', driverToken:!!(env && env.DRIVER_TOKEN) || !!DRIVER_SHA256, providers:providers }, 200, origin);
     }
 
     if (url.pathname.startsWith('/q/')) {
@@ -233,8 +246,7 @@ export default {
       const stub = env.ROOM.get(id);
       const driverOnly = ['/q/event', '/q/hello', '/q/pending'];
       if (driverOnly.indexOf(url.pathname) >= 0) {
-        const tok = req.headers.get('x-driver') || '';
-        if (!env.DRIVER_TOKEN || tok !== env.DRIVER_TOKEN) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
+        if (!(await driverOk(req, env))) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
       }
       if (sub === '/send' && limited(ip, 20)) return fail('rate_limited', 'طلبات كتير', 429, origin);
       const target = new URL(req.url);
