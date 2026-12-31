@@ -179,6 +179,10 @@ body{
       caps:{ execute:5, research:3, plan:3 } }
   ];
 
+  /* حالة تسجيل الدخول على موقع كل وكيل، متأكدة من المتصفح: in = داخل بحسابه، guest = شات من غير حساب، out = محتاج تسجيل دخول */
+  var LOGIN = { gemini:'in', chatgpt:'in', deepseek:'out', kimi:'guest', qwen:'out', glm:'in', claude:'out', coze:'out', manus:'out' };
+  MEMBERS.forEach(function (m) { m.login = LOGIN[m.id] || 'out'; });
+
   var ALIASES = {
     gemini:['gemini','جيميناي','جيميني'],
     chatgpt:['chatgpt','gpt','تشات جي بي تي','شات جي بي تي'],
@@ -610,10 +614,11 @@ body{
   }
 
   function stateOf(m) {
-    if (R.mode === 'bridge') {
-      return driver.online ? { ready:true, text:'بيتكلم من موقعه' } : { ready:false, text:'مستني المتصفح' };
-    }
-    return { ready:true, text:'مفتاح على الريلاي' };
+    if (R.mode !== 'bridge') return { ready:true, text:'مفتاح على الريلاي' };
+    if (!driver.online) return { ready:false, text:'مستني المتصفح' };
+    if (m.login === 'out') return { ready:false, text:'محتاج تسجيل دخول' };
+    if (m.login === 'guest') return { ready:true, text:'شغال كزائر' };
+    return { ready:true, text:'متوصل بحسابه' };
   }
 
   function renderRoster() {
