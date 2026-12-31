@@ -253,6 +253,18 @@ button { font-family: inherit; font-size: inherit; cursor: pointer; }
 .typing i:nth-child(3) { animation-delay: 0.4s; }
 @keyframes blink { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 
+.mini-btn {
+  margin-inline-start: auto;
+  background: transparent;
+  border: 1px solid rgba(232, 182, 76, 0.5);
+  color: #ffe6b0;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mini-btn:active { background: var(--gold-soft); }
+
 .final-card {
   border: 1px solid rgba(79, 209, 181, 0.4);
   background: linear-gradient(180deg, rgba(79, 209, 181, 0.09), rgba(79, 209, 181, 0.02));
