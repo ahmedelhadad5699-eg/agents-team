@@ -13,7 +13,11 @@
       "model": "openai",
       "needsKey": false,
       "maxTokens": 1200,
-      "note": "شغّالة من غير مفتاح ومن غير حساب"
+      "note": "شغّالة من غير مفتاح ومن غير حساب",
+      "modelFallbacks": [
+        "openai-fast",
+        "openai-large"
+      ]
     },
     {
       "id": "open-image",
