@@ -154,7 +154,7 @@ async function runMember(member, opts) {
         ok: true,
         kind: 'text',
         provenance: 'computed',
-        text: `${r.expression}\n= ${round(r.value)}\n\n${r.steps.join('\n')}`,
+        text: `${(r.display && r.display.expression) || r.expression}\n= ${(r.display && r.display.value) || round(r.value)}\n\n${r.steps.join('\n')}`,
         computed: { expression: r.expression, value: r.value },
         provider: provider.id
       };
@@ -223,7 +223,7 @@ export async function runJob(input) {
     kind: 'route',
     text: route.addressed
       ? route.why[0].text
-      : `الشغل ده لـ${memberOf(route.primary).name}.` + (route.pipeline.length > 1 ? ` وماشي: ${route.pipeline.map((id) => memberOf(id).name).join(' ثم ')}.` : ''),
+      : `الشغل ده هيستلمه ${memberOf(route.primary).name}.` + (route.pipeline.length > 1 ? ` وماشي: ${route.pipeline.map((id) => memberOf(id).name).join(' ثم ')}.` : ''),
     meta: { route }
   });
   for (const w of route.why) {
@@ -420,7 +420,7 @@ export async function runJob(input) {
           fromName: member.name,
           to: target.id,
           kind: 'handoff',
-          text: (parsed.why ? parsed.why + ' — ' : '') + 'بحوّل الشغل لـ' + target.name + '.',
+          text: (parsed.why ? parsed.why + ' — ' : '') + 'بحوّل الشغل على ' + target.name + '.',
           meta: { subjob: parsed.subjob }
         });
         board.open.push({ by: member.name, to: target.name, text: parsed.subjob || parsed.why || 'يكمّل الشغل' });
@@ -471,7 +471,7 @@ export async function runJob(input) {
         to: 'room',
         kind: 'decision',
         text: alt
-          ? `${member.name} مش متاح دلوقتي (${available.tried.map((t) => t.reason).join('، ')}). الشغل راح لـ${alt.name}.`
+          ? `${member.name} مش متاح دلوقتي (${available.tried.map((t) => t.reason).join('، ')}). الشغل اتحوّل على ${alt.name}.`
           : `${member.name} مش متاح دلوقتي: محتاج مفتاح شغّال.`
       });
       if (alt) {
@@ -506,7 +506,7 @@ export async function runJob(input) {
           fromName: 'المنسّق',
           to: 'room',
           kind: 'decision',
-          text: `الشغل راح لـ${alt.name} بدل ${member.name}.`
+          text: `الشغل راح على ${alt.name} بدل ${member.name}.`
         });
         pipeline[idx] = alt.id;
         continue;
