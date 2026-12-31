@@ -15,7 +15,11 @@ const PROVIDERS = {
   glm:      { kind:'openai', url:'https://api.z.ai/api/paas/v4/chat/completions',   key:'ZAI_KEY',      model:'glm-4.6' },
   qwen:     { kind:'openai', url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions', key:'DASHSCOPE_KEY', model:'qwen-plus' },
   gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' },
-  openrouter:{ kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'meta-llama/llama-3.3-70b-instruct:free' }
+  openrouter:{ kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'meta-llama/llama-3.3-70b-instruct:free' },
+  'nv-nemotron':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-lightning-30b-a3b' },
+  'nv-kimi':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'moonshotai/kimi-k3.1-pro' },
+  'nv-qwen':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'qwen/qwen4-35b-a3b' },
+  'nv-glm':     { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'z-ai/glm-5.3-flash' }
 };
 
 const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
@@ -346,7 +350,11 @@ const MEMBER_INFO = {
   kimi:     { name:'Kimi',     role:'قراءة الطويل وتلخيصه' },
   glm:      { name:'GLM',      role:'الكتابة بالعربي' },
   qwen:     { name:'Qwen',     role:'الترجمة' },
-  openrouter:{ name:'OpenRouter', role:'بوابة موديلات مجانية (بديل سريع)' }
+  openrouter:{ name:'OpenRouter', role:'بوابة موديلات مجانية (بديل سريع)' },
+  'nv-nemotron':{ name:'Nemotron', role:'ردّ سريع ومساعد عام' },
+  'nv-kimi':    { name:'Kimi (NVIDIA)', role:'قراءة الطويل وتلخيصه' },
+  'nv-qwen':    { name:'Qwen (NVIDIA)', role:'الترجمة' },
+  'nv-glm':     { name:'GLM (NVIDIA)', role:'الكتابة بالعربي' }
 };
 
 async function roomFetch(stub, path, body) {
@@ -450,7 +458,14 @@ async function runServerChain(stub, env, job) {
         events:[{ type:'note', job:job.id, step:step.id, warn:true, text:(MEMBER_INFO[id] || {}).name + ' مش قادر يرد من السيرفر: ' + String(e && e.message || e).slice(0, 160), meta:{ kind:'fail' } }] });
     }
   }
-  await roomFetch(stub, '/event', { job:job.id, internal:true, state:'done', events:[{ type:'done', job:job.id, text:'خلص.' }] });
+  const failed = (job.steps || []).filter((x) => x.state === 'failed').length;
+  const finalState = failed && failed === (job.steps || []).length ? 'pending' : 'done';
+  if (finalState === 'pending') {
+    await roomFetch(stub, '/event', { job:job.id, internal:true, state:'pending',
+      events:[{ type:'note', job:job.id, text:'مفيش وكيل فوري فاضي للطلب ده، فرجع للطابور والمتصفح هياخده.', meta:{ kind:'route' } }] });
+  } else {
+    await roomFetch(stub, '/event', { job:job.id, internal:true, state:'done', events:[{ type:'done', job:job.id, text:'خلص.' }] });
+  }
 }
 
 export default {
@@ -470,7 +485,7 @@ export default {
         '<input id="tok" placeholder="توكن الدرايفر"><input id="g" placeholder="GROQ_KEY"><input id="m" placeholder="GEMINI_KEY"><input id="o" placeholder="OPENROUTER_KEY">' +
         '<button onclick="save()">احفظ</button><pre id="out" style="font-size:12px;color:#8b98c4"></pre>' +
         '<script>async function save(){const o=document.getElementById("out");const t=document.getElementById("tok").value.trim();' +
-        'const items=[["GROQ_KEY",document.getElementById("g").value.trim()],["GEMINI_KEY",document.getElementById("m").value.trim()],["OPENROUTER_KEY",document.getElementById("o").value.trim()]];' +
+        'const items=[["GROQ_KEY",document.getElementById("g").value.trim()],["GEMINI_KEY",document.getElementById("m").value.trim()],["OPENROUTER_KEY",document.getElementById("o").value.trim()],["NVIDIA_KEY",document.getElementById("n").value.trim()]];' +
         'for(const [n,v] of items){if(!v)continue;const r=await fetch("/q/keys",{method:"POST",headers:{"content-type":"application/json","x-driver":t},body:JSON.stringify({name:n,value:v})});o.textContent+=n+": "+(r.ok?"تم":"فشل")+"\n";}}' +
         '</script></html>';
       return new Response(html, { status:200, headers:{ 'content-type':'text/html; charset=utf-8' } });
