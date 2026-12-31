@@ -1,10 +1,11 @@
 // الفريق: غرفة واحدة، لوحة مشتركة، تحويلات بين الأعضاء، ومنسّق بيحل الخلافات.
 // كل خطوة هنا نداء حقيقي. لو عضو مش قادر، بيقولها في الغرفة وبيحوّل الشغل.
 
-import { routeJob } from './router.js';
+import { routeJob } from './router.js?v=3';
 import {
   ProviderError,
   memberAvailability,
+  availability,
   pickProvider,
   callChat,
   callSearch,
@@ -12,8 +13,8 @@ import {
   callSpeech,
   callCompute,
   round
-} from './providers.js';
-import { uid, nowIso } from './util.js';
+} from './providers.js?v=3';
+import { uid, nowIso } from './util.js?v=3';
 
 export const LIMITS = { maxDepth: 3, maxSteps: 7, maxAsks: 2, maxVisits: 2 };
 export const OWNER_NAME = 'أحمد';
@@ -132,8 +133,19 @@ async function runMember(member, opts) {
 
   try {
     if (provider.adapter === 'wikipedia') {
-      const r = await callSearch(provider, opts.query || task, env);
-      if (!r.results.length) {
+      // جرّب كل موسوعة في سلسلة العضو لحد ما نلاقي نتيجة
+      let r = null;
+      let used = provider;
+      for (const id of member.chain) {
+        const p = registry.providers.find((x) => x.id === id);
+        if (!p || p.adapter !== 'wikipedia') continue;
+        const avail = availability(p, keys, env);
+        if (!avail.available) continue;
+        r = await callSearch(p, opts.query || task, env);
+        used = p;
+        if (r.results.length) break;
+      }
+      if (!r || !r.results.length) {
         return { ok: false, empty: true, reason: 'مفيش نتايج في الموسوعة', provider: provider.id };
       }
       const lines = r.results.map((x, i) => `${i + 1}) ${x.title}\n${x.extract}`);
@@ -143,7 +155,8 @@ async function runMember(member, opts) {
         provenance: 'source',
         text: lines.join('\n\n'),
         sources: r.results.map((x) => ({ title: x.title, url: x.url })),
-        provider: provider.id
+        provider: used.id,
+        usedQuery: r.usedQuery || null
       };
     }
 
@@ -476,6 +489,7 @@ export async function runJob(input) {
       });
       if (alt) {
         pipeline[idx] = alt.id;
+        pipeline = pipeline.filter((id, i) => pipeline.indexOf(id) === i);
         continue;
       }
       if (idx === 0) {
@@ -509,6 +523,7 @@ export async function runJob(input) {
           text: `الشغل راح على ${alt.name} بدل ${member.name}.`
         });
         pipeline[idx] = alt.id;
+        pipeline = pipeline.filter((id, i) => pipeline.indexOf(id) === i);
         continue;
       }
       break;
