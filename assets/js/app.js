@@ -1,6 +1,6 @@
-import { storageGet, storageSet, escapeHtml, renderRichText, timeLabel, toArabicDigits, uid } from './util.js?v=5';
-import { memberAvailability, isAvailable } from './providers.js?v=5';
-import { runJob, resolveMember, OWNER_NAME } from './team.js?v=5';
+import { storageGet, storageSet, escapeHtml, renderRichText, timeLabel, toArabicDigits, uid } from './util.js?v=6';
+import { memberAvailability, isAvailable } from './providers.js?v=6';
+import { runJob, resolveMember, OWNER_NAME } from './team.js?v=6';
 
 const K_KEYS = 'team.v1.keys';
 const K_SETTINGS = 'team.v1.settings';
@@ -232,6 +232,7 @@ function renderMessage(m, live = false) {
     el.room.appendChild(node);
     const image = node.querySelector('img[data-gen]');
     if (image) {
+      image.addEventListener('load', scrollDown);
       image.addEventListener('error', () => {
         image.replaceWith(
           Object.assign(document.createElement('div'), {
