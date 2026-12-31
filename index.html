@@ -636,19 +636,21 @@ body{
 
   function chipFor(m) {
     var st = stateOf(m);
-    return '<div class="chip' + (st.ready ? '' : ' dim') + '"><span class="dot ' + (st.ready ? 'on' : 'off') + '"></span>' +
+    return '<div class="chip' + (st.ready ? '' : ' dim') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
       esc(m.name) + ' <small>' + esc(m.role) + '</small></div>';
   }
 
   function stateOf(m) {
     if (R.mode !== 'bridge') return { ready:true, text:'مفتاح على الريلاي' };
-    if (!driver.online) return { ready:false, text:'مستني المتصفح' };
-    if (m.login === 'out') return { ready:false, text:'محتاج تسجيل دخول' };
-    if (m.login === 'blocked') return { ready:false, text:'الموقع رافض المتصفح' };
-    if (m.login === 'verify') return { ready:false, text:'مسجل دخول — محتاج توثيق هوية' };
-    if (m.login === 'unknown') return { ready:false, text:'مش عارف حالته' };
-    if (m.login === 'guest') return { ready:true, text:'شغال كزائر' };
-    return { ready:true, text:'متوصل بحسابه' };
+    var base;
+    if (m.login === 'out') base = { ready:false, text:'محتاج تسجيل دخول' };
+    else if (m.login === 'blocked') base = { ready:false, text:'الموقع رافض المتصفح' };
+    else if (m.login === 'verify') base = { ready:false, text:'مسجل دخول — محتاج توثيق هوية' };
+    else if (m.login === 'unknown') base = { ready:false, text:'مش عارف حالته' };
+    else if (m.login === 'guest') base = { ready:true, text:'شغال كزائر' };
+    else base = { ready:true, text:'متوصل بحسابه' };
+    if (!driver.online) { base.waiting = true; base.text += ' · المتصفح مش متوصل'; }
+    return base;
   }
 
   function renderRoster() {
