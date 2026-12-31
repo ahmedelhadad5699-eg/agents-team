@@ -485,7 +485,7 @@ export default {
         'input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #26335a;background:#121a33;color:#fff;font:inherit}' +
         'button{background:#37b7ab;color:#06231f;font-weight:700;border:0}</style>' +
         '<h2>مفاتيح الغرفة</h2><p style="color:#8b98c4;font-size:13px">المفاتيح بتتخزن على الريلاي بس، ومش بتظهر في أي صفحة.</p>' +
-        '<input id="tok" placeholder="توكن الدرايفر"><input id="g" placeholder="GROQ_KEY"><input id="m" placeholder="GEMINI_KEY"><input id="o" placeholder="OPENROUTER_KEY">' +
+        '<input id="tok" placeholder="توكن الدرايفر"><input id="g" placeholder="GROQ_KEY"><input id="m" placeholder="GEMINI_KEY"><input id="o" placeholder="OPENROUTER_KEY"><input id="n" placeholder="NVIDIA_KEY">' +
         '<button onclick="save()">احفظ</button><pre id="out" style="font-size:12px;color:#8b98c4"></pre>' +
         '<script>async function save(){const o=document.getElementById("out");const t=document.getElementById("tok").value.trim();' +
         'const items=[["GROQ_KEY",document.getElementById("g").value.trim()],["GEMINI_KEY",document.getElementById("m").value.trim()],["OPENROUTER_KEY",document.getElementById("o").value.trim()],["NVIDIA_KEY",document.getElementById("n").value.trim()]];' +
