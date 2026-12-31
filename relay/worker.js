@@ -1,7 +1,6 @@
-/* agents-team relay
-   1) طابور الغرفة: الصفحة بتحط طلب، والمتصفح (الدرايفر) بياخده ويرجّع أحداث الغرفة.
-   2) وضع المفاتيح (اختياري): /chat بيكلم المزوّد بمفتاح متخزن على الريلاي، مش في الصفحة.
-   Secrets: DRIVER_TOKEN (إلزامي للدرايفر) + GROQ_KEY/GEMINI_KEY/DEEPSEEK_KEY/KIMI_KEY/ZAI_KEY/DASHSCOPE_KEY/COZE_TOKEN (اختياري). */
+/* agents-team relay — طابور الغرفة + ذاكرة + مخرجات + (اختياري) نداءات بمفاتيح.
+   الصفحة بتحط طلب، والدرايفر (متصفح) بياخده ويرجّع أحداث الغرفة.
+   التوكن: DRIVER_TOKEN في env، أو بصمة SHA-256 بتاعته هنا (البصمة آمنة تنشر). */
 
 const ALLOW_ORIGINS = [
   'https://ahmedelhadad5699-eg.github.io',
@@ -18,11 +17,13 @@ const PROVIDERS = {
   gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' }
 };
 
+const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
+
 function corsHeaders(origin) {
   const ok = ALLOW_ORIGINS.indexOf(origin) >= 0;
   return {
     'Access-Control-Allow-Origin': ok ? origin : ALLOW_ORIGINS[0],
-    'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+    'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS',
     'Access-Control-Allow-Headers': 'content-type,x-driver',
     'Access-Control-Max-Age': '86400',
     'Vary': 'Origin'
@@ -38,6 +39,15 @@ function fail(code, message, status, origin, extra) {
   return json(Object.assign({ error:{ code:code, message:message } }, extra || {}), status || 400, origin);
 }
 
+async function driverOk(req, env) {
+  const tok = req.headers.get('x-driver') || '';
+  if (!tok) return false;
+  if (env && env.DRIVER_TOKEN) return tok === env.DRIVER_TOKEN;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tok));
+  const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return hex === DRIVER_SHA256;
+}
+
 const hits = new Map();
 function limited(ip, max) {
   const now = Date.now();
@@ -48,36 +58,37 @@ function limited(ip, max) {
   return slot.n > (max || 40);
 }
 
-
-/* توكن الدرايفر: إما متغير DRIVER_TOKEN، أو بصمة SHA-256 بتاعته (البصمة آمنة تنشر). */
-const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
-
-async function driverOk(req, env) {
-  const tok = req.headers.get('x-driver') || '';
-  if (!tok) return false;
-  if (env && env.DRIVER_TOKEN) return tok === env.DRIVER_TOKEN;
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(tok));
-  const hex = [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-  return hex === DRIVER_SHA256;
+function uid(prefix) {
+  return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
-/* ---------------- غرفة قوية الاتساق (Durable Object) ---------------- */
+/* ---------------- الغرفة (Durable Object) ---------------- */
 export class Room {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.db = { seq:0, events:[], jobs:[], driver:{ last:0, note:'' } };
+    this.db = { seq:0, events:[], jobs:[], memory:[], artifacts:[], driver:{ last:0, note:'' } };
     this.ready = null;
   }
   async load() {
     if (!this.ready) {
-      this.ready = this.state.storage.get('db').then((d) => {
-        if (d) this.db = Object.assign(this.db, d);
-      });
+      this.ready = this.state.storage.get('db').then((d) => { if (d) this.db = Object.assign(this.db, d); });
     }
     return this.ready;
   }
   async save() { await this.state.storage.put('db', this.db); }
+
+  append(ev) {
+    this.db.seq += 1;
+    ev.seq = this.db.seq;
+    this.db.events.push(ev);
+    if (this.db.events.length > 600) this.db.events = this.db.events.slice(-500);
+    return ev.seq;
+  }
+
+  jobView(j) {
+    return { id:j.id, text:j.text, ts:j.ts, state:j.state, plan:j.plan || null, steps:j.steps || [], artifacts:j.artifacts || [] };
+  }
 
   async fetch(req) {
     await this.load();
@@ -89,9 +100,19 @@ export class Room {
       const body = await req.json().catch(() => ({}));
       const text = String(body.text || '').slice(0, 4000);
       if (!text) return json({ error:{ code:'empty', message:'مفيش نص' } }, 400);
-      const job = { id:'j' + now.toString(36) + Math.random().toString(36).slice(2, 6), text:text, plan:body.plan || null, ts:now, state:'pending' };
+      const plan = body.plan || null;
+      const steps = (plan && Array.isArray(plan.steps) ? plan.steps : []).slice(0, 6).map((s, i) => ({
+        id: String(s.id || ('s' + (i + 1))).slice(0, 12),
+        member: String(s.member || '').slice(0, 40),
+        title: String(s.title || '').slice(0, 160),
+        kind: String(s.kind || 'work').slice(0, 12),
+        group: Number(s.group) || (i + 1),
+        state: 'todo',
+        note: ''
+      }));
+      const job = { id: uid('j'), text:text, plan:plan, steps:steps, ts:now, state:'pending', artifacts:[] };
       this.db.jobs.unshift(job);
-      this.db.jobs = this.db.jobs.slice(0, 60);
+      this.db.jobs = this.db.jobs.slice(0, 40);
       const seq = this.append({ type:'user', text:text, job:job.id, ts:now });
       await this.save();
       return json({ job:job.id, seq:seq });
@@ -99,20 +120,29 @@ export class Room {
 
     if (p === '/events') {
       const since = parseInt(url.searchParams.get('since') || '0', 10) || 0;
-      const events = this.db.events.filter((e) => e.seq > since).slice(-120);
+      const events = this.db.events.filter((e) => e.seq > since).slice(-140);
       const next = events.length ? events[events.length - 1].seq : this.db.seq;
       return json({
         events:events,
         next:next,
-        driver:{ online: now - (this.db.driver.last || 0) < 90000, last:this.db.driver.last || 0 },
-        pending:this.db.jobs.filter((j) => j.state === 'pending').map((j) => j.id)
+        driver:{ online: now - (this.db.driver.last || 0) < 90000, last:this.db.driver.last || 0, note:this.db.driver.note || '' },
+        jobs:this.db.jobs.slice(0, 8).map((j) => this.jobView(j)),
+        artifacts:this.db.artifacts.slice(-12).reverse(),
+        memoryCount:this.db.memory.length
       });
+    }
+
+    if (p === '/job') {
+      const id = url.searchParams.get('id');
+      const j = this.db.jobs.find((x) => x.id === id);
+      if (!j) return json({ error:{ code:'not_found' } }, 404);
+      return json({ job:this.jobView(j), artifacts:this.db.artifacts.filter((a) => a.job === id) });
     }
 
     if (p === '/hello') {
       this.db.driver.last = now;
       const body = await req.json().catch(() => ({}));
-      if (body && body.note) this.db.driver.note = String(body.note).slice(0, 120);
+      if (body && body.note) this.db.driver.note = String(body.note).slice(0, 160);
       await this.save();
       return json({ ok:true, online:true, pending:this.db.jobs.filter((j) => j.state === 'pending').length });
     }
@@ -120,27 +150,35 @@ export class Room {
     if (p === '/pending') {
       this.db.driver.last = now;
       await this.save();
-      return json({ jobs:this.db.jobs.filter((j) => j.state === 'pending') });
+      return json({
+        jobs:this.db.jobs.filter((j) => j.state === 'pending' || j.state === 'running').map((j) => this.jobView(j)),
+        memory:this.db.memory.slice(-40)
+      });
     }
 
     if (p === '/event') {
       const body = await req.json().catch(() => ({}));
-      const list = Array.isArray(body.events) ? body.events : [body];
+      const list = Array.isArray(body.events) ? body.events : (body.type ? [body] : []);
       const seqs = [];
       for (const raw of list) {
         if (!raw || !raw.type) continue;
         seqs.push(this.append({
           type:String(raw.type).slice(0, 20),
           member:raw.member ? String(raw.member).slice(0, 40) : null,
+          step:raw.step ? String(raw.step).slice(0, 12) : null,
           text:String(raw.text || '').slice(0, 12000),
           meta:raw.meta || null,
           job:raw.job ? String(raw.job) : null,
           ts:now
         }));
       }
+      if (body.step && body.step.id) this.setStep(body.job, body.step);
       if (body.job && body.state) {
         const j = this.db.jobs.find((x) => x.id === body.job);
-        if (j) j.state = String(body.state);
+        if (j) {
+          j.state = String(body.state);
+          if (j.state === 'done') j.doneAt = now;
+        }
       }
       this.db.driver.last = now;
       await this.save();
@@ -156,19 +194,68 @@ export class Room {
       return json({ ok:true });
     }
 
+    if (p === '/memory') {
+      if (req.method === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        const text = String(body.text || '').trim().slice(0, 600);
+        if (!text) return json({ error:{ code:'empty' } }, 400);
+        const fact = { id:uid('m'), ts:now, text:text, tags:(body.tags || []).slice(0, 6), source:String(body.source || 'driver').slice(0, 12) };
+        const dup = this.db.memory.find((m) => m.text === text);
+        if (!dup) this.db.memory.push(fact);
+        if (this.db.memory.length > 120) this.db.memory = this.db.memory.slice(-100);
+        await this.save();
+        return json({ ok:true, fact:dup || fact, total:this.db.memory.length });
+      }
+      return json({ memory:this.db.memory.slice(-60) });
+    }
+
+    if (p === '/memory/delete') {
+      const body = await req.json().catch(() => ({}));
+      const before = this.db.memory.length;
+      this.db.memory = this.db.memory.filter((m) => m.id !== body.id);
+      await this.save();
+      return json({ ok:true, removed:before - this.db.memory.length });
+    }
+
+    if (p === '/artifact') {
+      if (req.method === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        const title = String(body.title || 'مخرج').slice(0, 160);
+        const bodyText = String(body.body || '').slice(0, 60000);
+        if (!bodyText.trim()) return json({ error:{ code:'empty' } }, 400);
+        const art = { id:uid('a'), ts:now, job:body.job || null, title:title, kind:String(body.kind || 'md').slice(0, 10), body:bodyText, member:body.member || null };
+        this.db.artifacts.push(art);
+        if (this.db.artifacts.length > 60) this.db.artifacts = this.db.artifacts.slice(-40);
+        const j = this.db.jobs.find((x) => x.id === body.job);
+        if (j) { j.artifacts = (j.artifacts || []).concat([art.id]); }
+        await this.save();
+        return json({ ok:true, id:art.id, title:title });
+      }
+      const id = url.searchParams.get('id');
+      if (id) {
+        const a = this.db.artifacts.find((x) => x.id === id);
+        if (!a) return json({ error:{ code:'not_found' } }, 404);
+        return json({ artifact:a });
+      }
+      return json({ artifacts:this.db.artifacts.slice(-20).reverse() });
+    }
+
     return json({ error:{ code:'not_found', message:'مسار مش معروف' } }, 404);
   }
 
-  append(ev) {
-    this.db.seq += 1;
-    ev.seq = this.db.seq;
-    this.db.events.push(ev);
-    if (this.db.events.length > 500) this.db.events = this.db.events.slice(-400);
-    return ev.seq;
+  setStep(jobId, step) {
+    const j = this.db.jobs.find((x) => x.id === jobId);
+    if (!j) return;
+    const s = (j.steps || []).find((x) => x.id === step.id);
+    if (!s) return;
+    if (step.state) s.state = String(step.state).slice(0, 12);
+    if (step.note != null) s.note = String(step.note).slice(0, 300);
+    if (s.state === 'doing') s.startedAt = s.startedAt || Date.now();
+    if (s.state === 'done' || s.state === 'failed') s.endedAt = Date.now();
   }
 }
 
-/* ---------------- نداءات المزوّدين (وضع المفاتيح) ---------------- */
+/* ---------------- نداءات المزوّدين (وضع المفاتيح الاختياري) ---------------- */
 async function callOpenAI(p, key, body) {
   const messages = [];
   if (body.system) messages.push({ role:'system', content:String(body.system) });
@@ -237,7 +324,7 @@ export default {
         const p = PROVIDERS[id];
         providers[id] = { configured: !!(env && env[p.key]), model:p.model, kind:p.kind };
       }
-      return json({ ok:true, service:'agents-team-relay', driverToken:!!(env && env.DRIVER_TOKEN) || !!DRIVER_SHA256, providers:providers }, 200, origin);
+      return json({ ok:true, service:'agents-team-relay', v:2, driverToken:!!(env && env.DRIVER_TOKEN) || !!DRIVER_SHA256, providers:providers }, 200, origin);
     }
 
     if (url.pathname.startsWith('/q/')) {
@@ -251,7 +338,11 @@ export default {
       if (sub === '/send' && limited(ip, 20)) return fail('rate_limited', 'طلبات كتير', 429, origin);
       const target = new URL(req.url);
       target.pathname = sub;
-      const r = await stub.fetch(new Request(target.toString(), { method:req.method, headers:req.headers, body:req.method === 'GET' ? undefined : await req.text() }));
+      const r = await stub.fetch(new Request(target.toString(), {
+        method:req.method,
+        headers:req.headers,
+        body:(req.method === 'GET' || req.method === 'DELETE') ? undefined : await req.text()
+      }));
       const body = await r.text();
       return new Response(body, { status:r.status, headers:Object.assign({ 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store' }, corsHeaders(origin)) });
     }
