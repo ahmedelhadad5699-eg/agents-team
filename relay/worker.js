@@ -19,7 +19,8 @@ const PROVIDERS = {
   'nv-nemotron':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-lightning-30b-a3b' },
   'nv-kimi':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'moonshotai/kimi-k3.1-pro' },
   'nv-qwen':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'qwen/qwen4-35b-a3b' },
-  'nv-glm':     { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'z-ai/glm-5.3-flash' }
+  'nv-glm':     { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'z-ai/glm-5.3-flash' },
+  'open-free':  { kind:'openai', url:'https://text.pollinations.ai/openai', key:'NO_KEY', model:'openai' }
 };
 
 const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
@@ -354,7 +355,8 @@ const MEMBER_INFO = {
   'nv-nemotron':{ name:'Nemotron', role:'ردّ سريع ومساعد عام' },
   'nv-kimi':    { name:'Kimi (NVIDIA)', role:'قراءة الطويل وتلخيصه' },
   'nv-qwen':    { name:'Qwen (NVIDIA)', role:'الترجمة' },
-  'nv-glm':     { name:'GLM (NVIDIA)', role:'الكتابة بالعربي' }
+  'nv-glm':     { name:'GLM (NVIDIA)', role:'الكتابة بالعربي' },
+  'open-free':  { name:'سحابة مفتوحة', role:'ردّ سريع من غير حساب' }
 };
 
 async function roomFetch(stub, path, body) {
@@ -367,6 +369,7 @@ async function roomFetch(stub, path, body) {
 async function keyFor(env, stub, providerId) {
   const p = PROVIDERS[providerId];
   if (!p) return null;
+  if (p.key === 'NO_KEY') return 'none';
   if (env && env[p.key]) return env[p.key];
   const got = await roomFetch(stub, '/key?name=' + encodeURIComponent(p.key));
   return (got && got.value) || null;
@@ -495,7 +498,7 @@ export default {
       const providers = {};
       for (const id of Object.keys(PROVIDERS)) {
         const p = PROVIDERS[id];
-        providers[id] = { configured: !!(env && env[p.key]), model:p.model, kind:p.kind };
+        providers[id] = { configured: p.key === 'NO_KEY' ? true : !!(env && env[p.key]), model:p.model, kind:p.kind };
       }
       let stored = [];
       try { stored = (await roomFetch(env.ROOM.get(env.ROOM.idFromName('team')), '/keys')).configured || []; } catch (e) {}
