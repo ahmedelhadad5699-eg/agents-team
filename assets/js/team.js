@@ -1,7 +1,7 @@
 // الفريق: غرفة واحدة، لوحة مشتركة، تحويلات بين الأعضاء، ومنسّق بيحل الخلافات.
 // كل خطوة هنا نداء حقيقي. لو عضو مش قادر، بيقولها في الغرفة وبيحوّل الشغل.
 
-import { routeJob } from './router.js?v=3';
+import { routeJob } from './router.js?v=4';
 import {
   ProviderError,
   memberAvailability,
@@ -13,8 +13,8 @@ import {
   callSpeech,
   callCompute,
   round
-} from './providers.js?v=3';
-import { uid, nowIso } from './util.js?v=3';
+} from './providers.js?v=4';
+import { uid, nowIso } from './util.js?v=4';
 
 export const LIMITS = { maxDepth: 3, maxSteps: 7, maxAsks: 2, maxVisits: 2 };
 export const OWNER_NAME = 'أحمد';
@@ -119,6 +119,40 @@ function trimText(text, n = 2200) {
   return s.length > n ? s.slice(0, n) + '\n…' : s;
 }
 
+
+// وصف الصورة: ننضّف الفعل العربي، ولو فيه مزوّد محادثة شغّال نطلب وصف إنجليزي أدق.
+export async function buildImagePrompt(text, registry, keys, env = {}) {
+  const cleaned = String(text || '')
+    .replace(/^\s*(ارسم|ارسملي|ارسم لي|صمم|صمملي|صمم لي|اعمل|اعملي|اعمل لي|حول|خليها)\s*/,'')
+    .replace(/\s+/g, ' ')
+    .trim() || String(text || '').trim();
+  const chatIds = ['groq', 'deepseek', 'qwen', 'kimi', 'glm', 'openrouter', 'nvidia', 'open-cloud'];
+  for (const id of chatIds) {
+    const p = registry.providers.find((x) => x.id === id);
+    if (!p || p.adapter !== 'openai' && p.adapter !== 'gemini') continue;
+    if (!availability(p, keys, env).available) continue;
+    try {
+      const r = await callChat(
+        p,
+        keys,
+        {
+          system: 'You write image generation prompts. Reply with ONE short English prompt only, no quotes, no explanation. Describe subject, style, colors, composition.',
+          messages: [{ role: 'user', content: cleaned }],
+          maxTokens: 90,
+          temperature: 0.7
+        },
+        env
+      );
+      const line = String(r.text).split('\n').map((x) => x.trim()).filter(Boolean)[0] || '';
+      const prompt = line.replace(/^["'`]+|["'`]+$/g, '').slice(0, 400);
+      if (prompt.length > 8) return prompt;
+    } catch {
+      /* جرّب المزوّد اللي بعده أو استخدم الوصف العربي */
+    }
+  }
+  return cleaned;
+}
+
 // ---------- تشغيل عضو واحد ----------
 
 async function runMember(member, opts) {
@@ -174,8 +208,9 @@ async function runMember(member, opts) {
     }
 
     if (provider.adapter === 'pollinations-image') {
-      const r = await callImage(provider, opts.imagePrompt || task, env);
-      return { ok: true, kind: 'image', imageUrl: r.url, text: opts.imagePrompt || task, provenance: 'generated', provider: provider.id };
+      const prompt = await buildImagePrompt(opts.imagePrompt || task, registry, keys, env);
+      const r = await callImage(provider, prompt, env);
+      return { ok: true, kind: 'image', imageUrl: r.url, text: prompt, provenance: 'generated', provider: provider.id };
     }
 
     if (provider.adapter === 'webspeech') {
