@@ -419,46 +419,68 @@ function sysFor(id, memory, prev) {
   return s;
 }
 
+async function runStep(stub, env, job, step, prevText) {
+  const id = step.member;
+  const key = await keyFor(env, stub, id);
+  if (!key) {
+    await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'failed', note:'مفيش مفتاح' },
+      events:[{ type:'note', job:job.id, step:step.id, warn:true, text:((MEMBER_INFO[id] || {}).name || id) + ' مش متوصل على السيرفر (مفيش مفتاح).', meta:{ kind:'fail' } }] });
+    return null;
+  }
+  await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'doing' },
+    events:[{ type:'thinking', job:job.id, step:step.id, member:id, meta:{ via:'السيرفر' } }] });
+  const t0 = Date.now();
+  const mem = job.mem || [];
+  try {
+    const ask = step.kind === 'review'
+      ? 'راجع الجواب ده وقلّي الغلط أو الناقص في نقاط قصيرة:\n' + (prevText || job.text)
+      : job.text;
+    let answer = await serverAnswer(env, stub, id, sysFor(id, mem, step.kind === 'review' ? '' : prevText), [{ role:'user', content:ask }]);
+    const proto = protocolOf(answer);
+    if (proto && proto.type === 'ask' && MEMBER_INFO[proto.to] && await keyFor(env, stub, proto.to)) {
+      await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'note', job:job.id, step:step.id, text:((MEMBER_INFO[id] || {}).name || id) + ' سأل ' + ((MEMBER_INFO[proto.to] || {}).name || proto.to) + ': ' + proto.q, meta:{ kind:'ask' } }] });
+      try {
+        const other = await serverAnswer(env, stub, proto.to, sysFor(proto.to, mem, ''), [{ role:'user', content:proto.q }]);
+        await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'agent', job:job.id, member:proto.to, text:other, meta:{ via:'السيرفر' } }] });
+        answer = await serverAnswer(env, stub, id, sysFor(id, mem, ''), [
+          { role:'user', content:job.text },
+          { role:'assistant', content:answer },
+          { role:'user', content:'رد ' + ((MEMBER_INFO[proto.to] || {}).name || proto.to) + ' عليك:\n' + other + '\nكمّل وادّي أحمد الجواب النهائي.' }
+        ]);
+      } catch (e) {}
+    }
+    await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'done' },
+      events:[{ type:'agent', job:job.id, step:step.id, member:id, text:answer, meta:{ via:'السيرفر', ms:Date.now() - t0 } }] });
+    return { member:id, text:answer };
+  } catch (e) {
+    const msg = String((e && e.message) || e).slice(0, 160);
+    await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'failed', note:msg },
+      events:[{ type:'note', job:job.id, step:step.id, warn:true, text:((MEMBER_INFO[id] || {}).name || id) + ' مش قادر يرد من السيرفر: ' + msg, meta:{ kind:'fail' } }] });
+    return null;
+  }
+}
+
+/* الخطوات اللي في نفس المجموعة بتشتغل مع بعض (بالتوازي)، والمجموعات بالترتيب. */
 async function runServerChain(stub, env, job) {
   const steps = (job.steps && job.steps.length) ? job.steps : [{ id:'s1', member:'groq', title:'يرد', kind:'work', group:1 }];
-  const mem = (await roomFetch(stub, '/memory')).memory || [];
-  let prev = '';
-  for (const step of steps) {
-    const id = step.member;
-    if (!MEMBER_INFO[id]) continue;
-    const key = await keyFor(env, stub, id);
-    if (!key) {
-      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'failed', note:'مفيش مفتاح' },
-        events:[{ type:'note', job:job.id, step:step.id, warn:true, text:(MEMBER_INFO[id] || {}).name + ' مش متوصل على السيرفر (مفيش مفتاح) — الشغل رايح للمتصفح.', meta:{ kind:'fail' } }] });
-      continue;
-    }
-    await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'doing' },
-      events:[{ type:'thinking', job:job.id, step:step.id, member:id, meta:{ via:'السيرفر' } }] });
-    const t0 = Date.now();
-    try {
-      const ask = step.kind === 'review'
-        ? 'راجع الجواب ده وقلّي الغلط أو الناقص في نقاط قصيرة:\n' + (prev || job.text)
-        : job.text;
-      let answer = await serverAnswer(env, stub, id, sysFor(id, mem, step.kind === 'review' ? '' : prev), [{ role:'user', content:ask }]);
-      const proto = protocolOf(answer);
-      if (proto && proto.type === 'ask' && MEMBER_INFO[proto.to]) {
-        await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'note', job:job.id, step:step.id, text:(MEMBER_INFO[id] || {}).name + ' سأل ' + (MEMBER_INFO[proto.to] || {}).name + ': ' + proto.q, meta:{ kind:'ask' } }] });
-        try {
-          const other = await serverAnswer(env, stub, proto.to, sysFor(proto.to, mem, ''), [{ role:'user', content:proto.q }]);
-          await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'agent', job:job.id, member:proto.to, text:other, meta:{ via:'السيرفر' } }] });
-          answer = await serverAnswer(env, stub, id, sysFor(id, mem, ''), [
-            { role:'user', content:job.text },
-            { role:'assistant', content:answer },
-            { role:'user', content:'رد ' + (MEMBER_INFO[proto.to] || {}).name + ' عليك:\n' + other + '\nكمّل وادّي أحمد الجواب النهائي.' }
-          ]);
-        } catch (e) {}
-      }
-      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'done' },
-        events:[{ type:'agent', job:job.id, step:step.id, member:id, text:answer, meta:{ via:'السيرفر', ms:Date.now() - t0 } }] });
-      prev = answer;
-    } catch (e) {
-      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'failed', note:String(e && e.message || e).slice(0, 120) },
-        events:[{ type:'note', job:job.id, step:step.id, warn:true, text:(MEMBER_INFO[id] || {}).name + ' مش قادر يرد من السيرفر: ' + String(e && e.message || e).slice(0, 160), meta:{ kind:'fail' } }] });
+  job.mem = (await roomFetch(stub, '/memory')).memory || [];
+  const groups = {};
+  for (const st of steps) {
+    const g = Number(st.group) || 1;
+    (groups[g] = groups[g] || []).push(st);
+  }
+  let prevText = '';
+  for (const g of Object.keys(groups).map(Number).sort((a, b) => a - b)) {
+    const list = groups[g];
+    if (list.length === 1) {
+      const out = await runStep(stub, env, job, list[0], prevText);
+      if (out) prevText = out.text;
+    } else {
+      await roomFetch(stub, '/event', { job:job.id, internal:true,
+        events:[{ type:'note', job:job.id, text:list.length + ' وكلاء بيشتغلوا على الطلب ده في نفس الوقت.', meta:{ kind:'route' } }] });
+      const outs = await Promise.all(list.map((st) => runStep(stub, env, job, st, prevText)));
+      const texts = outs.filter(Boolean).map((o) => ((MEMBER_INFO[o.member] || {}).name || o.member) + ': ' + o.text);
+      if (texts.length) prevText = texts.join('\n\n');
     }
   }
   const failed = (job.steps || []).filter((x) => x.state === 'failed').length;
