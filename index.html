@@ -249,7 +249,16 @@ body{
     { id:'coze',     name:'Coze',     site:'coze.com',          role:'تنفيذ مهام متسلسلة',
       caps:{ execute:5, plan:3, general:2 } },
     { id:'manus',    name:'Manus',    site:'manus.im',          role:'مهام طويلة على الويب',
-      caps:{ execute:5, research:3, plan:3 } }
+      caps:{ execute:5, research:3, plan:3 } },
+    /* دول فوريين: بيتكلموا من السيرفر بمفتاح على الريلاي، من غير متصفح */
+    { id:'nv-nemotron', name:'Nemotron', site:'integrate.api.nvidia.com', role:'ردّ سريع ومساعد عام',
+      caps:{ general:5, code:4, plan:4, summarize:4, write:3, research:3, translate:2 } },
+    { id:'nv-kimi',  name:'Kimi (NVIDIA)', site:'integrate.api.nvidia.com', role:'قراءة الطويل وتلخيصه',
+      caps:{ summarize:5, research:4, write:4, general:3, code:3, plan:3, translate:2 } },
+    { id:'nv-qwen',  name:'Qwen (NVIDIA)', site:'integrate.api.nvidia.com', role:'الترجمة',
+      caps:{ translate:5, write:4, general:3, summarize:3, code:3, plan:2, research:2 } },
+    { id:'nv-glm',   name:'GLM (NVIDIA)', site:'integrate.api.nvidia.com', role:'الكتابة بالعربي',
+      caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } }
   ];
 
   /* حالة تسجيل الدخول على موقع كل وكيل، متأكدة من المتصفح: in = داخل بحسابه، guest = شات من غير حساب، out = محتاج تسجيل دخول */
@@ -262,7 +271,8 @@ body{
     glm:'in',         /* داخل بحسابه */
     claude:'verify',  /* داخل، بس الردود موقوفة لحد توثيق الهوية */
     coze:'unknown',   /* الصفحة مش بتحمّل من هنا */
-    manus:'out'       /* محتاج تسجيل دخول */
+    manus:'out',      /* محتاج تسجيل دخول */
+    'nv-nemotron':'key', 'nv-kimi':'key', 'nv-qwen':'key', 'nv-glm':'key'
   };
   MEMBERS.forEach(function (m) { m.login = LOGIN[m.id] || 'out'; });
 
@@ -284,14 +294,14 @@ body{
   };
 
   var ORDER = {
-    code:      ['deepseek','chatgpt','claude','gemini','glm','kimi','qwen'],
-    research:  ['gemini','kimi','claude','chatgpt','glm','deepseek'],
-    write:     ['glm','chatgpt','kimi','claude','gemini','qwen','deepseek'],
-    translate: ['qwen','glm','claude','gemini','chatgpt','kimi'],
-    summarize: ['kimi','gemini','claude','chatgpt','glm','deepseek'],
-    plan:      ['gemini','chatgpt','deepseek','claude','glm','kimi'],
+    code:      ['nv-nemotron','deepseek','chatgpt','claude','gemini','glm','kimi','qwen'],
+    research:  ['gemini','nv-kimi','kimi','claude','chatgpt','glm','deepseek'],
+    write:     ['nv-glm','glm','chatgpt','nv-kimi','kimi','claude','gemini','qwen','deepseek'],
+    translate: ['nv-qwen','qwen','glm','claude','gemini','chatgpt','kimi'],
+    summarize: ['nv-kimi','kimi','gemini','claude','chatgpt','glm','deepseek'],
+    plan:      ['gemini','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
     execute:   ['coze','manus','chatgpt','gemini'],
-    general:   ['chatgpt','gemini','glm','deepseek','kimi','claude','qwen']
+    general:   ['nv-nemotron','chatgpt','gemini','glm','deepseek','kimi','claude','qwen']
   };
 
   var CUES = {
