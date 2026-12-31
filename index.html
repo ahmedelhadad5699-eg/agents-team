@@ -258,7 +258,9 @@ body{
     { id:'nv-qwen',  name:'Qwen (NVIDIA)', site:'integrate.api.nvidia.com', role:'الترجمة',
       caps:{ translate:5, write:4, general:3, summarize:3, code:3, plan:2, research:2 } },
     { id:'nv-glm',   name:'GLM (NVIDIA)', site:'integrate.api.nvidia.com', role:'الكتابة بالعربي',
-      caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } }
+      caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } },
+    { id:'open-free', name:'سحابة مفتوحة', site:'text.pollinations.ai', role:'ردّ سريع من غير حساب',
+      caps:{ general:4, write:3, summarize:3, plan:3, code:3, research:2, translate:2 } }
   ];
 
   /* حالة تسجيل الدخول على موقع كل وكيل، متأكدة من المتصفح: in = داخل بحسابه، guest = شات من غير حساب، out = محتاج تسجيل دخول */
@@ -272,7 +274,8 @@ body{
     claude:'verify',  /* داخل، بس الردود موقوفة لحد توثيق الهوية */
     coze:'unknown',   /* الصفحة مش بتحمّل من هنا */
     manus:'out',      /* محتاج تسجيل دخول */
-    'nv-nemotron':'key', 'nv-kimi':'key', 'nv-qwen':'key', 'nv-glm':'key'
+    'nv-nemotron':'key', 'nv-kimi':'key', 'nv-qwen':'key', 'nv-glm':'key',
+    'open-free':'in'
   };
   MEMBERS.forEach(function (m) { m.login = LOGIN[m.id] || 'out'; });
 
@@ -301,7 +304,7 @@ body{
     summarize: ['nv-kimi','kimi','gemini','claude','chatgpt','glm','deepseek'],
     plan:      ['gemini','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
     execute:   ['coze','manus','chatgpt','gemini'],
-    general:   ['nv-nemotron','chatgpt','gemini','glm','deepseek','kimi','claude','qwen']
+    general:   ['nv-nemotron','chatgpt','gemini','glm','deepseek','kimi','claude','qwen','open-free']
   };
 
   var CUES = {
