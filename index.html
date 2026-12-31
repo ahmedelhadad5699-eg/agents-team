@@ -259,6 +259,14 @@ body{
       caps:{ translate:5, write:4, general:3, summarize:3, code:3, plan:2, research:2 } },
     { id:'nv-glm',   name:'GLM (NVIDIA)', site:'integrate.api.nvidia.com', role:'الكتابة بالعربي',
       caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } },
+    { id:'groq-qwen', name:'Qwen (Groq)', site:'api.groq.com', role:'الترجمة',
+      caps:{ translate:5, write:4, general:3, summarize:3, code:3, plan:2, research:2 } },
+    { id:'groq-allam', name:'ALLaM (Groq)', site:'api.groq.com', role:'الكتابة بالعربي',
+      caps:{ write:5, translate:4, general:3, summarize:3, plan:2, research:2, code:2 } },
+    { id:'or-glm', name:'GLM (OpenRouter)', site:'openrouter.ai', role:'الكتابة بالعربي',
+      caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } },
+    { id:'or-ultra', name:'Nemotron Ultra', site:'openrouter.ai', role:'تحليل عميق',
+      caps:{ research:5, summarize:5, plan:4, general:4, code:3, write:3, translate:2 } },
     { id:'open-free', name:'سحابة مفتوحة', site:'text.pollinations.ai', role:'ردّ سريع من غير حساب',
       caps:{ general:4, write:3, summarize:3, plan:3, code:3, research:2, translate:2 } }
   ];
@@ -275,6 +283,7 @@ body{
     coze:'unknown',   /* الصفحة مش بتحمّل من هنا */
     manus:'out',      /* محتاج تسجيل دخول */
     'nv-nemotron':'key', 'nv-kimi':'key', 'nv-qwen':'key', 'nv-glm':'key',
+    'groq-qwen':'key', 'groq-allam':'key', 'or-glm':'key', 'or-ultra':'key',
     'open-free':'in'
   };
   MEMBERS.forEach(function (m) { m.login = LOGIN[m.id] || 'out'; });
@@ -298,9 +307,9 @@ body{
 
   var ORDER = {
     code:      ['nv-nemotron','deepseek','chatgpt','claude','gemini','glm','kimi','qwen'],
-    research:  ['gemini','nv-kimi','kimi','claude','chatgpt','glm','deepseek'],
-    write:     ['nv-glm','glm','chatgpt','nv-kimi','kimi','claude','gemini','qwen','deepseek'],
-    translate: ['nv-qwen','qwen','glm','claude','gemini','chatgpt','kimi'],
+    research:  ['gemini','or-ultra','nv-kimi','kimi','claude','chatgpt','glm','deepseek'],
+    write:     ['or-glm','nv-glm','groq-allam','glm','chatgpt','nv-kimi','kimi','claude','gemini','qwen','deepseek'],
+    translate: ['nv-qwen','groq-qwen','qwen','glm','claude','gemini','chatgpt','kimi'],
     summarize: ['nv-kimi','kimi','gemini','claude','chatgpt','glm','deepseek'],
     plan:      ['gemini','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
     execute:   ['coze','manus','chatgpt','gemini'],
@@ -820,9 +829,24 @@ body{
   }
 
   /* ---------- إشعار الموبايل ---------- */
+  var unread = 0;
+  var baseTitle = document.title;
+  function flashTitle() {
+    unread += 1;
+    document.title = '(' + unread + ') رد جديد — ' + baseTitle;
+  }
+  window.addEventListener('focus', function () { unread = 0; document.title = baseTitle; });
   function notifyIfHidden(ev) {
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-      try { new Notification('فريق أحمد — الرد جاهز', { body:'افتح الغرفة تشوف رد الوكيل.', tag:'team-done' }); } catch (e) {}
+    if (!document.hidden) return;
+    flashTitle();
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    var opts = { body:'افتح الغرفة تشوف رد الوكيل.', tag:'team-done', icon:'./assets/icon.svg', dir:'rtl', lang:'ar' };
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+      navigator.serviceWorker.ready.then(function (reg) { reg.showNotification('فريق أحمد — الرد جاهز', opts); }).catch(function () {
+        try { new Notification('فريق أحمد — الرد جاهز', opts); } catch (e) {}
+      });
+    } else {
+      try { new Notification('فريق أحمد — الرد جاهز', opts); } catch (e) {}
     }
   }
   function askNotify() {
@@ -948,6 +972,9 @@ body{
   R.onState = function (st) { renderPlan(); renderArts(); };
   modeUI();
   renderEvent({ type:'note', text:'الغرفة دي فيها وكلاء حقيقيين. كل رد جاي من شات الوكيل نفسه، ومفيش رد بيتولّد هنا.' });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  }
   loadHealth();
   R.startPolling(400);
 })();
