@@ -67,7 +67,7 @@ export class Room {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.db = { seq:0, events:[], jobs:[], memory:[], artifacts:[], driver:{ last:0, note:'' } };
+    this.db = { seq:0, events:[], jobs:[], memory:[], artifacts:[], keys:{}, driver:{ last:0, note:'' } };
     this.ready = null;
   }
   async load() {
@@ -139,6 +139,24 @@ export class Room {
       return json({ job:this.jobView(j), artifacts:this.db.artifacts.filter((a) => a.job === id) });
     }
 
+    if (p === '/key') {
+      if (req.method === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        const name = String(body.name || '').slice(0, 40);
+        const value = String(body.value || '').slice(0, 400);
+        if (!name || !value) return json({ error:{ code:'bad_key' } }, 400);
+        this.db.keys[name] = value;
+        await this.save();
+        return json({ ok:true, name:name, configured:Object.keys(this.db.keys) });
+      }
+      const name = url.searchParams.get('name');
+      return json({ name:name, value:(this.db.keys[name] || null), configured:Object.keys(this.db.keys) });
+    }
+
+    if (p === '/keys') {
+      return json({ configured:Object.keys(this.db.keys).filter((k) => this.db.keys[k]) });
+    }
+
     if (p === '/hello') {
       this.db.driver.last = now;
       const body = await req.json().catch(() => ({}));
@@ -180,7 +198,7 @@ export class Room {
           if (j.state === 'done') j.doneAt = now;
         }
       }
-      this.db.driver.last = now;
+      if (!body.internal) this.db.driver.last = now;
       await this.save();
       return json({ ok:true, seqs:seqs });
     }
@@ -318,13 +336,143 @@ async function callGemini(p, key, body) {
   return { text:text, model:model, usage:j.usageMetadata || null };
 }
 
+
+/* ---------------- التنفيذ على السيرفر (وكلاء بمفاتيح، رد فوري) ---------------- */
+const MEMBER_INFO = {
+  groq:     { name:'Groq',     role:'الردّ السريع والمساعد العام' },
+  gemini:   { name:'Gemini',   role:'البحث والتحليل الطويل' },
+  deepseek: { name:'DeepSeek', role:'البرمجة والكود' },
+  kimi:     { name:'Kimi',     role:'قراءة الطويل وتلخيصه' },
+  glm:      { name:'GLM',      role:'الكتابة بالعربي' },
+  qwen:     { name:'Qwen',     role:'الترجمة' }
+};
+
+async function roomFetch(stub, path, body) {
+  const r = await stub.fetch(new Request('https://room.local' + path, body === undefined ? { method:'GET' } : {
+    method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(body)
+  }));
+  return r.json();
+}
+
+async function keyFor(env, stub, providerId) {
+  const p = PROVIDERS[providerId];
+  if (!p) return null;
+  if (env && env[p.key]) return env[p.key];
+  const got = await roomFetch(stub, '/key?name=' + encodeURIComponent(p.key));
+  return (got && got.value) || null;
+}
+
+async function serverAnswer(env, stub, providerId, system, messages) {
+  const p = PROVIDERS[providerId];
+  const key = await keyFor(env, stub, providerId);
+  if (!key) throw new Error('مفيش مفتاح لـ ' + providerId);
+  const body = { system:system, messages:messages, max_tokens:900, temperature:0.6 };
+  const out = p.kind === 'gemini' ? await callGemini(p, key, body) : await callOpenAI(p, key, body);
+  if (!out.text) throw new Error(out.detail || 'المزوّد مردش');
+  return out.text;
+}
+
+function protocolOf(txt) {
+  const s = String(txt || '').trim();
+  const cands = [s];
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) cands.push(fence[1].trim());
+  const i = s.indexOf('{');
+  if (i >= 0) {
+    let d = 0, end = -1;
+    for (let k = i; k < s.length; k++) {
+      if (s[k] === '{') d++;
+      else if (s[k] === '}') { d--; if (d === 0) { end = k; break; } }
+    }
+    if (end > i) cands.push(s.slice(i, end + 1));
+  }
+  for (const c of cands) {
+    try {
+      const o = JSON.parse(c);
+      if (o && o.ask && o.ask.to && o.ask.q) return { type:'ask', to:String(o.ask.to), q:String(o.ask.q) };
+      if (o && o.handoff && o.handoff.to) return { type:'handoff', to:String(o.handoff.to), subjob:String(o.handoff.subjob || '') };
+    } catch (e) {}
+  }
+  return null;
+}
+
+function sysFor(id, memory, prev) {
+  const info = MEMBER_INFO[id] || { name:id, role:'' };
+  let s = 'انت ' + info.name + '، وكيل حقيقي جوه فريق أحمد. شغلك: ' + info.role + '.\n' +
+    'بتكلم أحمد بالمصري، مباشر وبلا مقدمات، ومتخترعش أرقام أو مصادر.\n';
+  if (memory && memory.length) s += 'اللي الفريق فاكره عن شغله:\n' + memory.slice(-12).map((m) => '- ' + m.text).join('\n') + '\n';
+  if (prev) s += 'اللي الخطوة اللي قبلك قالته:\n' + prev + '\n';
+  s += 'لو محتاج حاجة من زميل: {"ask":{"to":"<id>","q":"<سؤال>"}} وبس. الزملاء: ' + Object.keys(MEMBER_INFO).join('، ') + '\n';
+  return s;
+}
+
+async function runServerChain(stub, env, job) {
+  const steps = (job.steps && job.steps.length) ? job.steps : [{ id:'s1', member:'groq', title:'يرد', kind:'work', group:1 }];
+  const mem = (await roomFetch(stub, '/memory')).memory || [];
+  let prev = '';
+  for (const step of steps) {
+    const id = step.member;
+    if (!MEMBER_INFO[id]) continue;
+    const key = await keyFor(env, stub, id);
+    if (!key) {
+      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'failed', note:'مفيش مفتاح' },
+        events:[{ type:'note', job:job.id, step:step.id, warn:true, text:(MEMBER_INFO[id] || {}).name + ' مش متوصل على السيرفر (مفيش مفتاح) — الشغل رايح للمتصفح.', meta:{ kind:'fail' } }] });
+      continue;
+    }
+    await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'doing' },
+      events:[{ type:'thinking', job:job.id, step:step.id, member:id, meta:{ via:'السيرفر' } }] });
+    const t0 = Date.now();
+    try {
+      const ask = step.kind === 'review'
+        ? 'راجع الجواب ده وقلّي الغلط أو الناقص في نقاط قصيرة:\n' + (prev || job.text)
+        : job.text;
+      let answer = await serverAnswer(env, stub, id, sysFor(id, mem, step.kind === 'review' ? '' : prev), [{ role:'user', content:ask }]);
+      const proto = protocolOf(answer);
+      if (proto && proto.type === 'ask' && MEMBER_INFO[proto.to]) {
+        await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'note', job:job.id, step:step.id, text:(MEMBER_INFO[id] || {}).name + ' سأل ' + (MEMBER_INFO[proto.to] || {}).name + ': ' + proto.q, meta:{ kind:'ask' } }] });
+        try {
+          const other = await serverAnswer(env, stub, proto.to, sysFor(proto.to, mem, ''), [{ role:'user', content:proto.q }]);
+          await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'agent', job:job.id, member:proto.to, text:other, meta:{ via:'السيرفر' } }] });
+          answer = await serverAnswer(env, stub, id, sysFor(id, mem, ''), [
+            { role:'user', content:job.text },
+            { role:'assistant', content:answer },
+            { role:'user', content:'رد ' + (MEMBER_INFO[proto.to] || {}).name + ' عليك:\n' + other + '\nكمّل وادّي أحمد الجواب النهائي.' }
+          ]);
+        } catch (e) {}
+      }
+      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'done' },
+        events:[{ type:'agent', job:job.id, step:step.id, member:id, text:answer, meta:{ via:'السيرفر', ms:Date.now() - t0 } }] });
+      prev = answer;
+    } catch (e) {
+      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:step.id, state:'failed', note:String(e && e.message || e).slice(0, 120) },
+        events:[{ type:'note', job:job.id, step:step.id, warn:true, text:(MEMBER_INFO[id] || {}).name + ' مش قادر يرد من السيرفر: ' + String(e && e.message || e).slice(0, 160), meta:{ kind:'fail' } }] });
+    }
+  }
+  await roomFetch(stub, '/event', { job:job.id, internal:true, state:'done', events:[{ type:'done', job:job.id, text:'خلص.' }] });
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const origin = req.headers.get('Origin') || '';
     const url = new URL(req.url);
     const ip = req.headers.get('cf-connecting-ip') || 'x';
 
     if (req.method === 'OPTIONS') return new Response(null, { status:204, headers:corsHeaders(origin) });
+
+    if (url.pathname === '/intake') {
+      const html = '<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>مفاتيح الغرفة</title>' +
+        '<style>body{font-family:system-ui;background:#0b1020;color:#e6ebff;padding:20px;max-width:520px;margin:auto}' +
+        'input,button{width:100%;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #26335a;background:#121a33;color:#fff;font:inherit}' +
+        'button{background:#37b7ab;color:#06231f;font-weight:700;border:0}</style>' +
+        '<h2>مفاتيح الغرفة</h2><p style="color:#8b98c4;font-size:13px">المفاتيح بتتخزن على الريلاي بس، ومش بتظهر في أي صفحة.</p>' +
+        '<input id="tok" placeholder="توكن الدرايفر"><input id="g" placeholder="GROQ_KEY"><input id="m" placeholder="GEMINI_KEY">' +
+        '<button onclick="save()">احفظ</button><pre id="out" style="font-size:12px;color:#8b98c4"></pre>' +
+        '<script>async function save(){const o=document.getElementById("out");const t=document.getElementById("tok").value.trim();' +
+        'const items=[["GROQ_KEY",document.getElementById("g").value.trim()],["GEMINI_KEY",document.getElementById("m").value.trim()]];' +
+        'for(const [n,v] of items){if(!v)continue;const r=await fetch("/q/keys",{method:"POST",headers:{"content-type":"application/json","x-driver":t},body:JSON.stringify({name:n,value:v})});o.textContent+=n+": "+(r.ok?"تم":"فشل")+"\n";}}' +
+        '</script></html>';
+      return new Response(html, { status:200, headers:{ 'content-type':'text/html; charset=utf-8' } });
+    }
 
     if (url.pathname === '/health' || url.pathname === '/') {
       const providers = {};
@@ -332,18 +480,40 @@ export default {
         const p = PROVIDERS[id];
         providers[id] = { configured: !!(env && env[p.key]), model:p.model, kind:p.kind };
       }
-      return json({ ok:true, service:'agents-team-relay', v:2, driverToken:!!(env && env.DRIVER_TOKEN) || !!DRIVER_SHA256, providers:providers }, 200, origin);
+      let stored = [];
+      try { stored = (await roomFetch(env.ROOM.get(env.ROOM.idFromName('team')), '/keys')).configured || []; } catch (e) {}
+      for (const id of Object.keys(providers)) {
+        const p = PROVIDERS[id];
+        if (stored.indexOf(p.key) >= 0) providers[id].configured = true;
+      }
+      return json({ ok:true, service:'agents-team-relay', v:3, driverToken:!!(env && env.DRIVER_TOKEN) || !!DRIVER_SHA256, providers:providers }, 200, origin);
     }
 
     if (url.pathname.startsWith('/q/')) {
       const sub = url.pathname.slice(2);
       const id = env.ROOM.idFromName('team');
       const stub = env.ROOM.get(id);
-      const driverOnly = ['/q/event', '/q/hello', '/q/pending'];
+      const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys'];
       if (driverOnly.indexOf(url.pathname) >= 0) {
         if (!(await driverOk(req, env))) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
       }
       if (sub === '/send' && limited(ip, 20)) return fail('rate_limited', 'طلبات كتير', 429, origin);
+      if (sub === '/send' && req.method === 'POST') {
+        const bodyText = await req.text();
+        const parsed = (() => { try { return JSON.parse(bodyText); } catch (e) { return {}; } })();
+        const first = parsed && parsed.plan && parsed.plan.steps && parsed.plan.steps[0] ? parsed.plan.steps[0].member : null;
+        const target0 = new URL(req.url); target0.pathname = '/send';
+        const r0 = await stub.fetch(new Request(target0.toString(), { method:'POST', headers:req.headers, body:bodyText }));
+        const out = await r0.json();
+        if (first && PROVIDERS[first]) {
+          const key = await keyFor(env, stub, first);
+          if (key) {
+            const job = { id:out.job, text:parsed.text, steps:parsed.plan.steps };
+            ctx.waitUntil(runServerChain(stub, env, job).catch(() => {}));
+          }
+        }
+        return json(out, 200, origin);
+      }
       const target = new URL(req.url);
       target.pathname = sub;
       const r = await stub.fetch(new Request(target.toString(), {
