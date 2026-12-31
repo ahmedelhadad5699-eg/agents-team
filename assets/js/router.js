@@ -137,7 +137,8 @@ export function routeJob(text, members, options = {}) {
   const total = scores.reduce((acc, s) => acc + s.score, 0) || 1;
   const confidence = clamp(Math.round((top.score / total) * 100) + 20, 35, 96);
 
-  const why = chosen.map((s) => {
+  const ordered = [...chosen].sort((a, b) => pipeline.indexOf(a.id) - pipeline.indexOf(b.id));
+  const why = ordered.map((s) => {
     const m = byId[s.id];
     const evidence = s.hits.slice(0, 3).map((h) => '«' + h + '»').join('، ');
     return {
