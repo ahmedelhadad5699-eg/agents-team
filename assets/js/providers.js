@@ -100,6 +100,20 @@ function sleep(ms) {
 // ---------- محادثة ----------
 
 async function chatOpenAI(provider, key, payload, env) {
+  const models = payload.model ? [payload.model] : [provider.model, ...(provider.modelFallbacks || [])].filter(Boolean);
+  let lastErr = null;
+  for (const model of models) {
+    try {
+      return await chatOpenAIOnce(provider, key, { ...payload, model }, env);
+    } catch (err) {
+      lastErr = err;
+      if (!(err instanceof ProviderError) || !['quota', 'rate', 'server', 'empty'].includes(err.code)) throw err;
+    }
+  }
+  throw lastErr || new ProviderError('empty', 'رد فاضي');
+}
+
+async function chatOpenAIOnce(provider, key, payload, env) {
   const doFetch = withTimeout(env);
   const res = await doFetch(provider.baseUrl.replace(/\/$/, '') + '/chat/completions', {
     method: 'POST',
@@ -168,8 +182,46 @@ export async function callChat(provider, keys, payload, env = {}) {
 
 // ---------- بحث ----------
 
+const STOP_PHRASES = [
+  'ابحث عن', 'ابحث لي عن', 'ابحث لي', 'ابحث', 'دور على', 'دور لي على', 'فتش عن',
+  'معلومات عن', 'معلومات', 'اكتبلي', 'اكتب لي', 'اكتب', 'وقولي', 'قولي', 'قلي',
+  'عايز اعرف', 'عايز', 'محتاج', 'من فضلك', 'لو سمحت', 'وكمان', 'وبعدين',
+  'ملخص', 'تلخيص', 'لخص', 'قصير', 'سريع', 'مختصر', 'ثم', 'وبرضه'
+];
+
+export function buildSearchVariants(text) {
+  let s = String(text || '')
+    .replace(/[\u064B-\u0652]/g, '')
+    .replace(/[؟?!.,،;:"'()\[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  for (const phrase of STOP_PHRASES) {
+    s = s.replace(new RegExp('(^|\\s)و?' + phrase.replace(/ /g, '\\s+') + '(?=\\s|$)', 'g'), ' ');
+  }
+  s = s.replace(/\s+/g, ' ').trim();
+  const words = s.split(' ').filter(Boolean);
+  const variants = [];
+  if (words.length) {
+    variants.push(words.join(' '));
+    if (words.length > 3) variants.push(words.slice(0, 3).join(' '));
+    if (words.length > 2) variants.push(words.slice(0, 2).join(' '));
+  }
+  if (text && !variants.includes(String(text).trim())) variants.push(String(text).trim());
+  return [...new Set(variants.filter((v) => v && v.length > 1))];
+}
+
 export async function callSearch(provider, query, env = {}) {
   const doFetch = withTimeout(env, 30000);
+  const variants = buildSearchVariants(query);
+  let last = { results: [], lang: provider.lang, query };
+  for (const v of variants) {
+    last = await searchOnce(provider, v, doFetch);
+    if (last.results.length) return { ...last, usedQuery: v };
+  }
+  return last;
+}
+
+async function searchOnce(provider, query, doFetch) {
   const base = provider.baseUrl;
   const searchParams = new URLSearchParams({
     action: 'query',
