@@ -364,7 +364,8 @@ const MEMBER_INFO = {
   'nv-kimi':    { name:'Kimi (NVIDIA)', role:'قراءة الطويل وتلخيصه' },
   'nv-qwen':    { name:'Qwen (NVIDIA)', role:'الترجمة' },
   'nv-glm':     { name:'GLM (NVIDIA)', role:'الكتابة بالعربي' },
-  'open-free':  { name:'سحابة مفتوحة', role:'ردّ سريع من غير حساب' }
+  'open-free':  { name:'سحابة مفتوحة', role:'ردّ سريع من غير حساب' },
+  instinct:     { name:'إنستنكت', role:'الأدوات الحقيقية: ملفات ومتصفح وجيت هاب ودرايف وصوت' }
 };
 
 async function roomFetch(stub, path, body) {
@@ -388,7 +389,11 @@ async function serverAnswer(env, stub, providerId, system, messages) {
   const key = await keyFor(env, stub, providerId);
   if (!key) throw new Error('مفيش مفتاح لـ ' + providerId);
   const body = { system:system, messages:messages, max_tokens:900, temperature:0.6 };
-  const out = p.kind === 'gemini' ? await callGemini(p, key, body) : await callOpenAI(p, key, body);
+  const call = p.kind === 'gemini' ? callGemini(p, key, body) : callOpenAI(p, key, body);
+  const out = await Promise.race([
+    call,
+    new Promise((_, rej) => setTimeout(() => rej(new Error('مردش في الوقت (' + (p.model || providerId) + ')')), 28000))
+  ]);
   if (!out.text) throw new Error(out.detail || 'المزوّد مردش');
   return out.text;
 }
@@ -478,8 +483,15 @@ async function runServerChain(stub, env, job) {
     (groups[g] = groups[g] || []).push(st);
   }
   let prevText = '';
+  const hasInstinct = steps.some((x) => x.member === 'instinct');
   for (const g of Object.keys(groups).map(Number).sort((a, b) => a - b)) {
-    const list = groups[g];
+    const inst = groups[g].filter((st) => st.member === 'instinct');
+    if (inst.length) {
+      await roomFetch(stub, '/event', { job:job.id, internal:true, step:{ id:inst[0].id, state:'doing' },
+        events:[{ type:'note', job:job.id, step:inst[0].id, text:'إنستنكت داخل الطلب ده — أبطأ من الفوريين، ورده هيوصل في الغرفة لما يخلص.', meta:{ kind:'route' } }] });
+    }
+    const list = groups[g].filter((st) => st.member !== 'instinct');
+    if (!list.length) continue;
     if (list.length === 1) {
       const out = await runStep(stub, env, job, list[0], prevText);
       if (out) prevText = out.text;
@@ -492,10 +504,10 @@ async function runServerChain(stub, env, job) {
     }
   }
   const failed = (job.steps || []).filter((x) => x.state === 'failed').length;
-  const finalState = failed && failed === (job.steps || []).length ? 'pending' : 'done';
+  const finalState = hasInstinct ? 'pending' : (failed && failed === (job.steps || []).length ? 'pending' : 'done');
   if (finalState === 'pending') {
     await roomFetch(stub, '/event', { job:job.id, internal:true, state:'pending',
-      events:[{ type:'note', job:job.id, text:'مفيش وكيل فوري فاضي للطلب ده، فرجع للطابور والمتصفح هياخده.', meta:{ kind:'route' } }] });
+      events:[{ type:'note', job:job.id, text: hasInstinct ? 'الطلب فيه خطوة لإنستنكت، فمستني ردّه في الغرفة.' : 'مفيش وكيل فوري فاضي للطلب ده، فرجع للطابور والمتصفح هياخده.', meta:{ kind:'route' } }] });
   } else {
     await roomFetch(stub, '/event', { job:job.id, internal:true, state:'done', events:[{ type:'done', job:job.id, text:'خلص.' }] });
   }
