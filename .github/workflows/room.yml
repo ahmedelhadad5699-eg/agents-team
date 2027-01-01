@@ -74,17 +74,29 @@ jobs:
               pass
           body = {'model': 'openai/gpt-4o-mini', 'temperature': 0.4,
                   'messages': [{'role': 'system', 'content': system}] + msgs}
-          try:
-              out = call('https://models.github.ai/inference/chat/completions', body,
-                         {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
-              text = out['choices'][0]['message']['content'].strip()
-          except Exception as e:
-              detail = ''
+          endpoints = [
+              ('https://models.github.ai/inference/chat/completions', 'openai/gpt-4o-mini'),
+              ('https://models.inference.ai.azure.com/chat/completions', 'gpt-4o-mini'),
+          ]
+          text = None; errs = []
+          for url, model in endpoints:
+              body['model'] = model
               try:
-                  detail = e.read().decode()[:300]
-              except Exception:
-                  detail = str(e)[:300]
-              post_note('تعذّر توليد الرد من GitHub Models: ' + detail)
+                  out = call(url, body, {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json',
+                                         'Accept': 'application/json'})
+                  cand = (out.get('choices') or [{}])[0].get('message', {}).get('content', '')
+                  if cand.strip():
+                      text = cand.strip(); break
+                  errs.append(url.split('/')[2] + ': رد فاضي')
+              except Exception as e:
+                  d = ''
+                  try:
+                      d = e.read().decode()[:200]
+                  except Exception:
+                      d = str(e)[:200]
+                  errs.append(url.split('/')[2] + ': ' + d)
+          if not text:
+              post_note('تعذّر توليد الرد: ' + ' | '.join(errs))
               raise SystemExit(0)
 
           call(API + '/comments', {'body': text})
