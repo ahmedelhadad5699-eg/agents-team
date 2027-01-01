@@ -272,9 +272,24 @@ html,body{overflow-x:clip}
 .tab:focus-visible,.chip:focus-visible,button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .via{display:none}            /* «browser»/«OpenRouter» إنجليزي — بيتشال من الواجهة العربية */
 
+/* ---------- إغلاق فجوات التقييم ---------- */
+/* سلّم ألوان واحد: تحذير وخطر من نفس عائلة التيل */
+:root{--warn:#e0b071;--danger:#e88f88;--amber:#e0b071;--red:#e88f88}
+.chip em.slow{color:var(--warn);border-color:#5c4a2c}
+.msg.sys.warn,.msg .status .st.fail{color:var(--danger)}
+.msg .status button.retry{border-color:#5a3b3b;color:var(--danger)}
+/* لينك التخطّي */
+.skip-link{position:absolute;inset-inline-start:-9999px;top:0;z-index:100;background:var(--teal);color:#06231f;padding:10px 16px;border-radius:0 0 12px 12px;font-weight:700;text-decoration:none}
+.skip-link:focus{inset-inline-start:8px}
+/* «خلصت الجولة» سطر حالة هادي بدل فقاعة */
+.done-line{align-self:center;color:var(--dim);font-size:12px;padding:4px 10px;border:1px dashed #26335a;border-radius:999px;margin:2px 0}
+/* تنبيه ما قبل الإرسال */
+.msg.sys.preflight{opacity:.85;font-size:12.5px;border-style:dashed}
+
 </style>
 </head>
 <body>
+<a class="skip-link" href="#room">تخطّي إلى المحتوى</a>
 <header class="top">
   <div class="who">
     <h1>مشكاة</h1>
@@ -1012,6 +1027,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       return ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[c];
     });
   }
+  function num(n) { try { return Number(n).toLocaleString('ar-EG'); } catch (e) { return String(n); } }
   function fmtTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' }); } catch (e) { return ''; } }
   function scrollDown() { roomEl.scrollTop = roomEl.scrollHeight; }
 
@@ -1146,7 +1162,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       el.className = 'msg agent';
       el.innerHTML = '<div class="head">' + avatarFor(m) + '<b>' + esc(displayName(m)) + '</b>' +
         '<span class="who-role">' + esc(m.role) + '</span>' +
-        (st ? '<span class="stepno">خطوة ' + st.index + '/' + st.total + '</span>' : '') +
+        (st ? '<span class="stepno">خطوة ' + num(st.index) + '/' + num(st.total) + '</span>' : '') +
         (meta.via ? '<span class="via">' + esc(meta.via) + '</span>' : '') +
         (meta.ms ? '<span>' + Math.round(meta.ms / 100) / 10 + 'ث</span>' : '') +
         '</div><div class="body">' + esc(ev.text) + '</div>' +
@@ -1160,6 +1176,12 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     } else if (ev.type === 'done') {
       jobDone = true;
       try { renderMembers(); } catch (e) {}
+      var line = document.createElement('div');
+      line.className = 'done-line';
+      line.textContent = 'خلصت الجولة — ' + fmtTime(ev.ts);
+      roomEl.appendChild(line);
+      scrollDown();
+      return;
       el.className = 'msg sys';
       el.innerHTML = 'خلص.';
       notifyIfHidden(ev);
@@ -1331,6 +1353,14 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         if (!st || !st.member) return;
         showThinking(st.member, '', R.isServer(st.member) ? 'السيرفر' : '');
       });
+    }
+    var webCount = plan.steps.filter(function (st) { return st && st.member && !R.isServer(st.member); }).length;
+    if (R.mode === 'bridge' && webCount) {
+      var wnote = document.createElement('div');
+      wnote.className = 'msg sys preflight';
+      wnote.textContent = num(webCount) + ' من الخطوات على المتصفح — ردهم بيوصل بعد دورة الدرايفر، مش في نفس الطلب.';
+      roomEl.appendChild(wnote);
+      scrollDown();
     }
     var p = R.send(text, plan);
     if (p && p.then) p.then(function () { sendBtn.disabled = false; }).catch(function () { sendBtn.disabled = false; });
