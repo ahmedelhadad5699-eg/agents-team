@@ -692,10 +692,10 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       this.emit({ type:'note', text:'وقفت الشغل.', meta:{ kind:'info' } });
     },
 
-    send: function (text) {
+    send: function (text, planIn) {
       this.stopped = false;
       this.emit({ type:'user', text:text });
-      var plan = A.planFor(text);
+      var plan = planIn || A.planFor(text);
       if (A.HEADS_ONLY) {
         var allowed = A.HEADS_ONLY;
         plan.steps = plan.steps.filter(function (st) { return allowed.indexOf(st.member) >= 0; });
@@ -735,6 +735,10 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       var steps = (plan && plan.steps) || [];
       var srv = steps.filter(function (st) { return st && self.isServer(st.member); });
       var web = steps.filter(function (st) { return st && !self.isServer(st.member); });
+      if (!srv.length) {
+        var any = Object.keys(self.serverOk || {}).filter(function (k) { return self.serverOk[k]; })[0];
+        if (any) srv = [{ id:'s0', member:any, kind:'work', group:1 }];
+      }
       if (!srv.length) {
         self.emit({ type:'note', warn:true, text:'الطابور رفض الطلب (' + why + ') ومفيش عضو سيرفر متاح يرد دلوقتي.', meta:{ kind:'fail' } });
         return Promise.resolve(null);
@@ -1300,7 +1304,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         showThinking(st.member, '', R.isServer(st.member) ? 'السيرفر' : '');
       });
     }
-    var p = R.send(text);
+    var p = R.send(text, plan);
     if (p && p.then) p.then(function () { sendBtn.disabled = false; }).catch(function () { sendBtn.disabled = false; });
     else sendBtn.disabled = false;
     if (R.mode === 'bridge' && !driver.online) showHint('المتصفح مش متوصل دلوقتي — أعضاء السيرفر هيردوا فورًا، والباقي هيستنى أول دورة للدرايفر.');
