@@ -237,6 +237,13 @@ body{font-weight:400}
 .msg.thinking{min-height:58px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
+/* ---------- الجولة ٣ (اقتراح gemini): منع التسرب الأفقي وقصّ الأسماء الطويلة ---------- */
+html,body{overflow-x:clip}
+.roster{min-width:0}
+.chip{max-width:100%;min-width:0}
+.chip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:56vw;display:inline-block;vertical-align:bottom}
+.chip small{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:42vw;display:inline-block;vertical-align:bottom}
+
 </style>
 </head>
 <body>
@@ -1108,7 +1115,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     var label = silent ? 'لم يرد' : esc((m.persona && m.persona.name) || m.name);
     var cls = 'chip' + (st.ready ? '' : ' dim') + (st.server ? ' srv' : '') + (silent ? ' silent' : '');
     return '<div class="' + cls + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
-      avatarFor(m) + label + (m.slower ? ' <em class="slow">أبطأ</em>' : '') + ' <small>' + esc(m.role) + '</small></div>';
+      avatarFor(m) + '<span class="nm">' + label + '</span>' + (m.slower ? ' <em class="slow">أبطأ</em>' : '') + ' <small>' + esc(m.role) + '</small></div>';
   }
   function renderRoster() {
     var groups = {}, order = [];
