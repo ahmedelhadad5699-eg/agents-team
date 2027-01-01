@@ -30,7 +30,7 @@ button.ghost{background:#141b42;color:#f3cf7c;border:1px solid #d9a44166}
 <script>
 var RELAY='https://agents-team-relay.alaqadelrateb-eg.workers.dev';
 var MEMBERS=[
- {id:'mousa',name:'موسى',role:'نائب الرئيس للعمليات والتطوير',dept:'الرؤساء',server:false},
+ {id:'mousa',name:'موسى',role:'الرئيس التنفيذي',dept:'الرؤساء',server:false},
  {id:'nv-ultra',name:'Nemotron Ultra',role:'تحليل عميق',dept:'الرؤساء',server:true},
  {id:'groq',name:'Groq',role:'رد سريع وكتابة',dept:'المحتوى',server:true},
  {id:'nv-inkling-mini',name:'Inkling Mini',role:'مساعد عام سريع',dept:'الكود',server:true},
@@ -57,7 +57,7 @@ function loadMousa(){fetch('./mousa-outbox.json?ts='+Date.now()).then(function(r
  (list||[]).forEach(function(m){if(m.id&&!seen[m.id]){seen[m.id]=1;add(byId('mousa'),m.text,'','تنسيق');}});}).catch(function(){});}
 loadMousa();setInterval(function(){if(!document.hidden)loadMousa();},60000);
 document.getElementById('activate').addEventListener('click',function(){var b=this;b.disabled=true;b.textContent='الفريق بيرد…';
- var task='انت عضو في فريق مشكاة. موسى نائب الرئيس بيطلب: فكّر وجهّز ردك بنفسك ورد بسرعة بجملة أو جملتين: حتة واحدة هتنفذها بنفسك النهاردة لتطوير المنصة، وازاي هتتعاون فيها مع رئيس قسمك أو قسم تاني. مخرج واضح لا كلام عام.';
+ var task='انت عضو في فريق مشكاة. موسى الرئيس التنفيذي بيطلب: فكّر وجهّز ردك بنفسك ورد بسرعة بجملة أو جملتين: حتة واحدة هتنفذها بنفسك النهاردة لتطوير المنصة، وازاي هتتعاون فيها مع رئيس قسمك أو قسم تاني. مخرج واضح لا كلام عام.';
  Promise.all(['nv-ultra','groq','nv-inkling-mini','nv-qwen'].map(function(id){return ask(id,task);}))
  .then(function(){b.disabled=false;b.textContent='فعّل الفريق الآن — رد سريع من الأعضاء';});});
 document.getElementById('composer').addEventListener('submit',function(e){e.preventDefault();
