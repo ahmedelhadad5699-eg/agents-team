@@ -1182,7 +1182,12 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
                     '<span class="tsep" aria-hidden="true"></span>' +
                     '<span class="tgroup">الأقسام</span>' + dept.map(tab).join('');
   })();
-  try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.classList.add('light'); } catch (e) {}
+  try {
+    var q = (location.search || '').toLowerCase();
+    var force = q.indexOf('theme=light') >= 0 ? 'light' : (q.indexOf('theme=dark') >= 0 ? 'dark' : '');
+    if (force === 'light') document.documentElement.classList.add('light');
+    else if (!force && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.classList.add('light');
+  } catch (e) {}
   var roomEl = $('#room'), rosterEl = $('#roster'), inputEl = $('#input'), sendBtn = $('#sendBtn');
   var stopBtn = $('#stopBtn'), hintEl = $('#hint'), sheet = $('#sheet'), memberList = $('#memberList');
   var driverDot = $('#driverDot'), driverText = $('#driverText'), modeLine = $('#modeLine');
