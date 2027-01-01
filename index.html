@@ -174,6 +174,11 @@ body{
  font-size:15px;line-height:1;cursor:pointer;margin-inline-end:6px}
 .tool-btn:hover{border-color:#3a4d7d;color:#dbe6ff}
 
+/* تابات الغرف */
+.tabs{display:flex;gap:8px;padding:8px 14px 0;max-width:900px;margin:0 auto}
+.tab{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid #26335a;background:#121a33;color:#8b98c4;text-decoration:none;font:inherit;font-size:14px}
+.tab[aria-current="page"]{background:#37b7ab;color:#06231f;border-color:#37b7ab;font-weight:700}
+
 </style>
 </head>
 <body>
@@ -187,6 +192,11 @@ body{
     <span id="driverText">بستنى المتصفح</span>
   </button>
 </header>
+
+<nav class="tabs" aria-label="الغرف">
+  <a class="tab" id="tabAll" href="./">الغرفة العامة</a>
+  <a class="tab" id="tabHeads" href="./?heads=1">الرؤساء</a>
+</nav>
 
 <section id="roster" class="roster" aria-label="الفريق"></section>
 
@@ -596,6 +606,11 @@ body{
       this.stopped = false;
       this.emit({ type:'user', text:text });
       var plan = A.planFor(text);
+      if (A.HEADS_ONLY) {
+        var allowed = A.HEADS_ONLY;
+        plan.steps = plan.steps.filter(function (st) { return allowed.indexOf(st.member) >= 0; });
+        if (!plan.steps.length) plan.steps = [{ id:'s1', member:plan.primary, title:'يبدأ الشغل', kind:'work', group:1 }];
+      }
       if (this.mode === 'api') return this.runApi(text, plan);
       return this.runBridge(text, plan);
     },
@@ -751,6 +766,21 @@ body{
   'use strict';
   var A = window.Agents, R = window.Room;
   var $ = function (s) { return document.querySelector(s); };
+
+  /* غرفة الرؤساء: نفس التطبيق، غرفة تانية على الريلاي، وفيها الرؤساء بس */
+  var HEADS = ['nv-ultra','deepseek','groq-allam','nv-super-vl','or-ultra','glm'];
+  var headsMode = /(?:\?|&)heads=1(?:&|$)/.test(location.search);
+  document.addEventListener('DOMContentLoaded', function () {
+    var t = document.getElementById(headsMode ? 'tabHeads' : 'tabAll');
+    if (t) t.setAttribute('aria-current', 'page');
+  });
+  if (headsMode && typeof A !== 'undefined') {
+    A.HEADS_ONLY = HEADS.slice();
+    A.RELAY = A.RELAY + '/h';
+    var keep = A.MEMBERS.filter(function (m) { return HEADS.indexOf(m.id) >= 0; });
+    A.MEMBERS.length = 0;
+    Array.prototype.push.apply(A.MEMBERS, keep);
+  }
   var roomEl = $('#room'), rosterEl = $('#roster'), inputEl = $('#input'), sendBtn = $('#sendBtn');
   var stopBtn = $('#stopBtn'), hintEl = $('#hint'), sheet = $('#sheet'), memberList = $('#memberList');
   var driverDot = $('#driverDot'), driverText = $('#driverText'), modeLine = $('#modeLine');
