@@ -642,6 +642,54 @@ export default {
       return new Response(html, { status:200, headers:{ 'content-type':'text/html; charset=utf-8' } });
     }
 
+    if (url.pathname === '/invite') {
+      const html = `<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دعوة عضو — مشكاة</title>
+<style>
+:root{color-scheme:dark}body{font-family:system-ui,'Cairo',sans-serif;background:#0b1020;color:#e6ebff;margin:0;padding:18px;max-width:560px;margin:auto}
+h2{margin:6px 0 4px}h3{margin:18px 0 6px;font-size:15px;color:#9aa6cd}
+input,select,button{width:100%;padding:11px;margin:5px 0;border-radius:12px;border:1px solid #26335a;background:#121a33;color:#fff;font:inherit}
+button{background:#37b7ab;color:#06231f;font-weight:700;border:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row label{flex:1 1 45%;background:#121a33;border:1px solid #26335a;border-radius:10px;padding:8px;font-size:13px;display:flex;gap:6px;align-items:center}
+pre{background:#121a33;border:1px solid #26335a;border-radius:12px;padding:10px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.small{font-size:12px;color:#8b98c4}
+</style>
+<h2>دعوة عضو جديد</h2>
+<p class="small">المالك بس اللي معاه توكن الدرايفر يقدر يعمل دعوة. العضو يدخل بكود الدعوة وياخد توكن خاص بيه.</p>
+<h3>١) المالك: اعمل دعوة</h3>
+<input id="tok" placeholder="توكن المالك (الدرايفر)">
+<input id="name" placeholder="اسم العضو">
+<select id="role"><option value="viewer">قراءة فقط</option><option value="editor">يقدر يبعت</option></select>
+<div class="row" id="rooms"></div>
+<button onclick="mk()">اعمل كود دعوة</button>
+<pre id="out1">—</pre>
+<h3>٢) العضو: ادخل بالكود</h3>
+<input id="code" placeholder="كود الدعوة (inv-xxxxxx)">
+<button onclick="join()">دخول</button>
+<pre id="out2">—</pre>
+<script>
+const ROOMS=[['all','الكل'],['ceo','الرئيس التنفيذي'],['heads','الرؤساء'],['code','الكود'],['content','المحتوى'],['translate','الترجمة'],['review','المراجعة'],['data','البيانات']];
+document.getElementById('rooms').innerHTML=ROOMS.map(([k,l])=>'<label><input type="checkbox" value="'+k+'"> '+l+'</label>').join('');
+async function mk(){
+  const tok=document.getElementById('tok').value.trim();
+  const rooms=[...document.querySelectorAll('#rooms input:checked')].map(i=>i.value);
+  const body={name:document.getElementById('name').value.trim()||'ضيف',role:document.getElementById('role').value,rooms:rooms.length?rooms:['all'],canSend:document.getElementById('role').value==='editor'};
+  const r=await fetch('/q/invite',{method:'POST',headers:{'content-type':'application/json','x-driver':tok},body:JSON.stringify(body)});
+  const j=await r.json();
+  document.getElementById('out1').textContent=r.ok?('كود الدعوة: '+j.invite.code+'\nالغرف: '+j.invite.rooms.join(', ')+'\n'+(j.invite.canSend?'يقدر يبعت':'قراءة فقط')):('مرفوض: '+(j.error&&j.error.message||r.status));
+}
+async function join(){
+  const code=document.getElementById('code').value.trim();
+  const r=await fetch('/q/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
+  const j=await r.json();
+  if(!r.ok){document.getElementById('out2').textContent='مرفوض: '+(j.error&&j.error.message||r.status);return;}
+  const link='https://ahmedelhadad5699-eg.github.io/mishkat/#u='+j.token;
+  document.getElementById('out2').textContent='دخلت باسم: '+j.name+'\nالغرف: '+j.rooms.join(', ')+'\nاللينك بتاعك:\n'+link;
+}
+</script></html>`;
+      return new Response(html, { status:200, headers:{ 'content-type':'text/html; charset=utf-8', 'cache-control':'no-store' } });
+    }
+
     if (url.pathname === '/health' || url.pathname === '/') {
       const providers = {};
       for (const id of Object.keys(PROVIDERS)) {
