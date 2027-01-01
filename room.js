@@ -36,7 +36,7 @@
         return ok;
       }).catch(function () { return {}; });
     },
-    isServer: function (id) { return !!this.serverOk[id]; },
+    isServer: function (id) { return !!this.serverOk[id] || !!(A.nimFor && A.nimFor(id)); },
 
     emit: function (ev) { if (typeof this.onEvent === 'function') this.onEvent(ev); },
     setDriver: function (d) { if (typeof this.onDriver === 'function') this.onDriver(d || { online:false }); },
@@ -111,7 +111,12 @@
         var killer = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 45000) : null;
         return fetch(A.RELAY + '/chat', {
           method:'POST', headers:{'content-type':'application/json'},
-          body: JSON.stringify({ provider:st.member, system:sys, messages:[{ role:'user', content:text }] }),
+          body: JSON.stringify((function () {
+            var nim = (A.nimFor && A.nimFor(st.member)) || null;
+            var body = { provider: nim ? nim.provider : st.member, system:sys, messages:[{ role:'user', content:text }] };
+            if (nim && nim.model) body.model = nim.model;
+            return body;
+          })()),
           signal: ctl ? ctl.signal : undefined
         }).then(function (r) { if (killer) clearTimeout(killer); return r.json().then(function (j) { return { ok:r.ok, j:j }; }); }).then(function (res) {
           if (res.ok && res.j && res.j.text) {
@@ -265,4 +270,3 @@
 
   global.Room = Room;
 })(typeof window !== 'undefined' ? window : globalThis);
-
