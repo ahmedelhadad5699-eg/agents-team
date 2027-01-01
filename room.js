@@ -140,6 +140,7 @@
       if (this.polling) return;
       this.polling = true;
       var tick = function () {
+        if (typeof document !== 'undefined' && document.hidden) { self.timer = setTimeout(tick, 4000); return; }
         self.poll().catch(function () {}).then(function () {
           self.timer = setTimeout(tick, self.job ? 700 : 2500);
         });

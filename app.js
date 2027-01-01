@@ -140,7 +140,20 @@
   }
   function num(n) { try { return Number(n).toLocaleString('ar-EG'); } catch (e) { return String(n); } }
   function fmtTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' }); } catch (e) { return ''; } }
-  function scrollDown() { try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) { roomEl.scrollTop = roomEl.scrollHeight; } }
+  var stickBottom = true, scrollQueued = false;
+  function nearBottom() { var d = document.documentElement; return (d.scrollHeight - (window.scrollY + window.innerHeight)) < 260; }
+  window.addEventListener('scroll', function () { stickBottom = nearBottom(); }, { passive: true });
+  function scrollDown(force) {
+    if (!force && !stickBottom) return;
+    if (scrollQueued) return;
+    scrollQueued = true;
+    requestAnimationFrame(function () {
+      scrollQueued = false;
+      if (!force && !stickBottom) return;
+      try { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }); }
+      catch (e) { window.scrollTo(0, document.documentElement.scrollHeight); }
+    });
+  }
 
   /* ---------- خطة الخطوات ---------- */
   function stepLabel(s) {
@@ -305,7 +318,7 @@
       notifyIfHidden(ev);
     } else { return; }
     roomEl.appendChild(el);
-    scrollDown();
+    scrollDown(ev.type === 'user');
   }
 
   /* ---------- إشعار الموبايل ---------- */
