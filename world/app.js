@@ -1,8 +1,10 @@
-// مشكاة — نقطة الدخول للعالم ثلاثي الأبعاد: بتربط المولّدات والمشهد والشات مع الصفحة.
+// مشكاة — نقطة الدخول للعالم ثلاثي الأبعاد: بتربط المولّدات والمشهد والمقدمة والشات مع الصفحة.
 import * as THREE from 'three';
 import { buildWorld } from './generators.js';
-import { makeCharacters } from './characters.js';
-import { buildScene } from './scene.js';
+import { buildScene, FULL_STATE } from './scene.js';
+import { createCodeRain } from './codeRain.js';
+import { introState, shouldSkipIntro } from './timeline.js';
+import { QUALITY, pickQuality, nextQuality } from './quality.js';
 import { askGuide } from './chat.js';
 
 const $ = (id) => document.getElementById(id);
@@ -13,12 +15,24 @@ const logEl = $('log');
 const form = $('chatForm');
 const input = $('chatInput');
 const sendBtn = $('chatSend');
+const shotBtn = $('shotBtn');
+const qualBtn = $('qualBtn');
+const skipBtn = $('skipBtn');
+const rainCanvas = $('rain');
+const QUALITY_KEY = 'mishkat-world-quality';
 
-let current = null;   // { world, view }
+let current = null;    // { world, view }
+let rain = null;
 let chatHistory = [];
 let pending = false;
 let rafId = 0;
 let last = 0;
+let introStart = 0;
+let skipIntro = false;
+let quality = 'high';
+
+const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const isMobile = () => window.matchMedia?.('(max-width: 760px)').matches || /Mobi|Android/i.test(navigator.userAgent || '');
 
 function seedFromUrl() {
   const s = new URLSearchParams(location.search).get('seed');
@@ -26,8 +40,20 @@ function seedFromUrl() {
   return s && Number.isFinite(n) ? Math.trunc(n) : 7;
 }
 
+function savedQuality() {
+  try { return localStorage.getItem(QUALITY_KEY); } catch (e) { return null; }
+}
+
+function saveQuality(id) {
+  try { localStorage.setItem(QUALITY_KEY, id); } catch (e) { /* التخزين مش متاح: ماشي */ }
+}
+
 function setStatus(text) {
   statusEl.textContent = text;
+}
+
+function showQualityLabel() {
+  qualBtn.textContent = 'الجودة: ' + QUALITY[quality].label;
 }
 
 function addLine(who, text) {
@@ -41,12 +67,24 @@ function addLine(who, text) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
-function loop(now) {
-  rafId = requestAnimationFrame(loop);
+// الوقت بالثواني من بداية المقدمة. لو اتخطت أو الحركة قليلة بيبقى كله ظاهر
+function introFor(now) {
+  if (skipIntro) return FULL_STATE;
+  return introState((now - introStart) / 1000);
+}
+
+function frame(now) {
+  rafId = requestAnimationFrame(frame);
   if (!current) return;
   const dt = Math.min((now - last) / 1000 || 0, 0.1);
   last = now;
-  current.view.update(dt, now);
+  const s = introFor(now);
+  current.view.update(dt, now / 1000, s);
+  if (rain) rain.update(s.code);
+  if (s.done && !skipIntro && !current.introDone) {
+    current.introDone = true;
+    setStatus('العالم رقم ' + current.world.seed + '. اسحب بالماوس لتلف، ولف العجلة للتكبير.');
+  }
 }
 
 function startWorld(seed) {
@@ -56,13 +94,18 @@ function startWorld(seed) {
     current = null;
   }
   const world = buildWorld(seed);
-  world.characters = makeCharacters(world);
+  skipIntro = shouldSkipIntro(location.search, reducedMotion());
+  introStart = performance.now();
   try {
-    const view = buildScene(THREE, world, stage);
-    current = { world, view };
+    const view = buildScene(THREE, world, stage, { quality });
+    current = { world, view, introDone: false };
+    rain?.resize();
     last = performance.now();
-    rafId = requestAnimationFrame(loop);
-    setStatus('العالم رقم ' + seed + '. اسحب بالماوس لتلف، ولف العجلة للتكبير.');
+    rafId = requestAnimationFrame(frame);
+    setStatus(skipIntro
+      ? 'العالم رقم ' + seed + '. اسحب بالماوس لتلف، ولف العجلة للتكبير.'
+      : 'العالم بيتبني قدامك…');
+    if (new URLSearchParams(location.search).get('view') === 'face') view.focusFace();
   } catch (e) {
     // WebGL مش متاح: بنقول ده بالعربي من غير الخطأ الخام
     setStatus('المتصفح ده مش بيدعم العرض ثلاثي الأبعاد. الشات تحت لسه شغال.');
@@ -90,6 +133,8 @@ async function onSend(e) {
     chatHistory.push({ role: 'user', content: text }, { role: 'assistant', content: res.text });
     chatHistory = chatHistory.slice(-12);
     addLine('guide', res.text);
+    // البنت بتقول رد الدليل في فقاعة
+    current?.view.girl.speak(res.text, 9000);
   } else {
     addLine('guide', res.message);
   }
@@ -109,6 +154,36 @@ $('randomSeed').addEventListener('click', () => {
   startWorld(Math.floor(Math.random() * 100000));
 });
 
+shotBtn.addEventListener('click', () => {
+  if (!current) return;
+  current.view.renderer.domElement.toBlob((blob) => {
+    if (!blob) {
+      setStatus('ماقدرناش نجهز الصورة دلوقتي. جرب تاني.');
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'mishkat-world-' + current.world.seed + '.png';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }, 'image/png');
+});
+
+qualBtn.addEventListener('click', () => {
+  quality = nextQuality(quality);
+  saveQuality(quality);
+  showQualityLabel();
+  current?.view.applyQuality(quality);
+});
+
+skipBtn.addEventListener('click', () => {
+  if (!current) return;
+  skipIntro = true;
+  setStatus('العالم رقم ' + current.world.seed + '. اسحب بالماوس لتلف، ولف العجلة للتكبير.');
+});
+
 form.addEventListener('submit', onSend);
 
 document.addEventListener('visibilitychange', () => {
@@ -117,8 +192,13 @@ document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(rafId);
   } else {
     last = performance.now();
-    rafId = requestAnimationFrame(loop);
+    rafId = requestAnimationFrame(frame);
   }
 });
 
+window.addEventListener('resize', () => rain?.resize());
+
+quality = pickQuality({ saved: savedQuality(), mobile: isMobile() });
+showQualityLabel();
+rain = createCodeRain(rainCanvas);
 startWorld(seedFromUrl());

@@ -1,110 +1,106 @@
-// مشكاة — الشخصيات في العالم: حركة تجول بسيطة وبناء الشكل من مكعبات وكرات.
-// الجزء اللي بيتحسب (المسار والمكان) دوال نقية. بناء الشكل بياخد THREE كمعامل من بره، فالملف ما بيستوردهوش.
+// مشكاة — الشخصيات اللي بتتحرك في العالم (اللي غير البنت). منطق نقي من غير THREE.
+// الرسم والأسماء فوق الراس والكلام بتاعهم في cast.js.
 
 import { mulberry32, hashSeed } from './noise.js';
 import { sampleHeight } from './generators.js';
 
 export const CHARACTER_PALETTE = Object.freeze([
-  { shirt: 0x2f6b4f, skin: 0xe0b48a, hair: 0x2b2118 }, // أخضر وذهبي
-  { shirt: 0xb8912e, skin: 0xc68e62, hair: 0x15110c }, // ذهبي
-  { shirt: 0x3a3a3a, skin: 0xf0c9a4, hair: 0x5a3b22 }, // فحمي
-  { shirt: 0xd9d2c2, skin: 0x8d5a3b, hair: 0x101010 }, // أوف-وايت
+  { shirt: '#3d7fd9', skin: '#e0ac7e', hair: '#2a1b12' },
+  { shirt: '#e0527a', skin: '#c68a5e', hair: '#141013' },
+  { shirt: '#f0b13a', skin: '#f1c9a0', hair: '#7a4a1e' },
+  { shirt: '#5bbd72', skin: '#8d5a3b', hair: '#1b1b24' },
 ]);
 
-// قايمة الشخصيات اللي بتتولد من الـseed (عدد ثابت من الـseed نفسه)
-export function makeCharacters(world, count = 4) {
-  const rnd = mulberry32(hashSeed('chars:' + world.seed));
-  const out = [];
+export const NPC_NAMES = Object.freeze(['ياسين', 'ليلى', 'عمر', 'سلمى']);
+export const NPC_ICONS = Object.freeze(['star', 'moon', 'leaf', 'sun']);
+
+const SPAWN_CLEAR = 7;  // مساحة فاضية حوالين المنصة اللي البنت واقفة عليها
+
+// مكان ناشف ومش جوه البركة ولا المنصة
+export function isDryPoint(world, x, z) {
   const span = world.size * world.cell;
+  if (x < 1 || z < 1 || x > span - 1 || z > span - 1) return false;
+  const h = sampleHeight(world.map, x, z);
+  if (h <= world.waterLevel + 0.3) return false;
+  const p = world.pond;
+  if (Math.hypot(x - p.x, z - p.z) < p.r * 2.0) return false;
+  if (Math.hypot(x - world.spawn.x, z - world.spawn.z) < SPAWN_CLEAR) return false;
+  return true;
+}
+
+export function pickDry(world, rnd, tries = 400) {
+  const span = world.size * world.cell;
+  for (let t = 0; t < tries; t++) {
+    const x = rnd() * span, z = rnd() * span;
+    if (isDryPoint(world, x, z)) return { x, y: sampleHeight(world.map, x, z), z };
+  }
+  // احتياطي: نقطة قريبة من الأشجار أو الحواف، أو أي مكان ناشف
+  return { x: world.spawn.x + 12, y: sampleHeight(world.map, world.spawn.x + 12, world.spawn.z), z: world.spawn.z };
+}
+
+// أربع شخصيات بمكانها الثابت لكل seed. كل واحدة عندها بيتها وإحداثياتها
+export function makeCharacters(world, count = 4) {
+  const rnd = mulberry32(hashSeed('cast:' + world.seed));
+  const out = [];
   for (let k = 0; k < count; k++) {
-    const home = pickDry(world, rnd, span);
+    const home = pickDry(world, rnd);
+    const palette = CHARACTER_PALETTE[k % CHARACTER_PALETTE.length];
     out.push({
       id: 'npc-' + k,
-      name: ['ياسين', 'ليلى', 'عمر', 'سلمى'][k % 4],
-      home,
-      pos: { x: home.x, z: home.z },
+      name: NPC_NAMES[k % NPC_NAMES.length],
+      icon: NPC_ICONS[k % NPC_ICONS.length],
+      home: { ...home },
+      pos: { x: home.x, y: home.y, z: home.z },
       target: null,
-      speed: 0.9 + rnd() * 0.5,
-      palette: CHARACTER_PALETTE[k % CHARACTER_PALETTE.length],
-      rnd,
+      heading: 0,
+      speed: 1.1 + rnd() * 0.5,
+      palette,
+      rnd: mulberry32(hashSeed('wander:' + world.seed + ':' + k)),
+      walking: false,
+      wait: rnd() * 2,
     });
   }
   return out;
 }
 
-// مكان أرض ناشفة (فوق خط الميه) عشان الشخصية ما تقعش في البحر
-function pickDry(world, rnd, span) {
-  for (let t = 0; t < 200; t++) {
-    const x = span * (0.1 + rnd() * 0.8);
-    const z = span * (0.1 + rnd() * 0.8);
-    const y = sampleHeight(world.map, x, z);
-    if (y > world.waterLevel + 0.3) return { x, z, y };
-  }
-  return { x: span / 2, z: span / 2, y: sampleHeight(world.map, span / 2, span / 2) };
-}
-
-// بنختار هدف جديد قريب من البيت وفي الأرض الناشفة
+// هدف عشوائي قريب من البيت (ناشف)
 export function pickWanderTarget(world, character, radius = 5) {
-  const rnd = character.rnd;
-  const span = world.size * world.cell;
   for (let t = 0; t < 30; t++) {
-    const ang = rnd() * Math.PI * 2;
-    const d = rnd() * radius;
-    const x = Math.min(Math.max(character.home.x + Math.cos(ang) * d, 0.5), span - 0.5);
-    const z = Math.min(Math.max(character.home.z + Math.sin(ang) * d, 0.5), span - 0.5);
-    const y = sampleHeight(world.map, x, z);
-    if (y > world.waterLevel + 0.3) return { x, z, y };
+    const a = character.rnd() * Math.PI * 2;
+    const d = character.rnd() * radius;
+    const x = character.home.x + Math.cos(a) * d;
+    const z = character.home.z + Math.sin(a) * d;
+    if (isDryPoint(world, x, z)) return { x, z, y: sampleHeight(world.map, x, z) };
   }
-  return { x: character.home.x, z: character.home.z, y: character.home.y };
+  return null;
 }
 
-// خطوة واحدة نحو الهدف. بترجع true لما توصل.
+// تحريك الشخصية خطوة. بترجع true لما توصل الهدف
 export function stepCharacter(world, character, dt) {
-  if (!character.target) {
-    character.target = pickWanderTarget(world, character);
-    character.wait = 0;
-  }
+  const span = world.size * world.cell;
   if (character.wait > 0) {
     character.wait -= dt;
+    character.walking = false;
     return false;
   }
-  const dx = character.target.x - character.pos.x;
-  const dz = character.target.z - character.pos.z;
-  const dist = Math.sqrt(dx * dx + dz * dz);
-  const move = character.speed * dt;
-  if (dist <= move) {
-    character.pos.x = character.target.x;
-    character.pos.z = character.target.z;
+  if (!character.target) {
+    character.target = pickWanderTarget(world, character);
+    if (!character.target) { character.wait = 1; return false; }
+  }
+  const tg = character.target;
+  const dx = tg.x - character.pos.x, dz = tg.z - character.pos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist < 0.15) {
     character.target = null;
-    character.wait = 1 + character.rnd() * 3;
+    character.walking = false;
+    character.wait = 1.5 + character.rnd() * 3;
     return true;
   }
-  character.pos.x += (dx / dist) * move;
-  character.pos.z += (dz / dist) * move;
+  const step = Math.min(dist, character.speed * dt);
+  character.pos.x = Math.min(Math.max(character.pos.x + (dx / dist) * step, 0), span);
+  character.pos.z = Math.min(Math.max(character.pos.z + (dz / dist) * step, 0), span);
+  character.pos.y = sampleHeight(world.map, character.pos.x, character.pos.z);
   character.heading = Math.atan2(dx, dz);
+  character.walking = true;
   return false;
-}
-
-// بناء الشكل بالـTHREE اللي بيجي من بره. بيرجع Group فيه رأس وجسم ورجلين.
-export function buildCharacterMesh(THREE, character) {
-  const g = new THREE.Group();
-  const p = character.palette;
-  const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.7, 0.3), mat(p.shirt));
-  body.position.y = 0.95;
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), mat(p.skin));
-  head.position.y = 1.62;
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.235, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-    mat(p.hair),
-  );
-  hair.position.y = 1.66;
-  const legGeo = new THREE.BoxGeometry(0.18, 0.6, 0.2);
-  const legL = new THREE.Mesh(legGeo, mat(0x2a2a2a));
-  legL.position.set(-0.13, 0.3, 0);
-  const legR = new THREE.Mesh(legGeo, mat(0x2a2a2a));
-  legR.position.set(0.13, 0.3, 0);
-  g.add(body, head, hair, legL, legR);
-  g.userData = { id: character.id, name: character.name };
-  return g;
 }

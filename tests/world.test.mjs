@@ -178,7 +178,81 @@ test('الملفات: world.html بيحمّل app.js، وindex.html فيه ال�
 });
 
 test('الملفات: وحدات المنطق ما بتستوردش THREE (عشان تتجرب في Node)', () => {
-  for (const f of ['noise.js', 'generators.js', 'characters.js', 'chat.js']) {
+  for (const f of ['noise.js', 'generators.js', 'characters.js', 'chat.js', 'timeline.js', 'quality.js']) {
     assert.ok(!/from\s+['"]three['"]/.test(read('world/' + f)), f + ' بيستورد three');
+  }
+});
+
+import { introState, shouldSkipIntro, INTRO_TOTAL, INTRO_STEPS } from '../world/timeline.js';
+import { QUALITY, pickQuality, nextQuality, pixelRatioFor, visibleCount } from '../world/quality.js';
+import { SPAWN_RADIUS, FLOWER_COLORS } from '../world/generators.js';
+
+test('خط زمن المقدمة: الحالة بتتقدم بشكل متصل ومنتهي عند 30 ثانية', () => {
+  let prev = introState(0);
+  for (let t = 0.5; t <= INTRO_TOTAL + 2; t += 0.5) {
+    const cur = introState(t);
+    for (const k of ['ground', 'grow', 'sky', 'girl', 'close']) {
+      assert.ok(cur[k] >= prev[k] - 1e-9, k + ' مش متزايد عند ' + t);
+      assert.ok(cur[k] >= 0 && cur[k] <= 1, k + ' خارج 0..1');
+    }
+    assert.ok(cur.code <= prev.code + 1e-9, 'الكود لازم يخف');
+    prev = cur;
+  }
+  const end = introState(INTRO_TOTAL);
+  assert.equal(end.done, true);
+  assert.equal(end.phase, 'done');
+  assert.equal(end.close, 1);
+  assert.equal(introState(0).code, 1);
+  assert.equal(INTRO_STEPS.length, 6);
+});
+
+test('خط زمن المقدمة: التخطي بالرابط أو بتقليل الحركة', () => {
+  assert.equal(shouldSkipIntro('?intro=0'), true);
+  assert.equal(shouldSkipIntro('?seed=7'), false);
+  assert.equal(shouldSkipIntro('', true), true);
+  assert.equal(shouldSkipIntro(''), false);
+});
+
+test('الجودة: الموبايل يبدأ بعادية، والاختيار المحفوظ له الأولوية', () => {
+  assert.equal(pickQuality({ mobile: true }), 'low');
+  assert.equal(pickQuality({ mobile: false }), 'high');
+  assert.equal(pickQuality({ saved: 'low', mobile: false }), 'low');
+  assert.equal(pickQuality({ saved: 'bogus', mobile: true }), 'low');
+  assert.equal(nextQuality('high'), 'low');
+  assert.equal(nextQuality('low'), 'high');
+  assert.equal(pixelRatioFor('low', 3), 1);
+  assert.equal(pixelRatioFor('high', 3), 2);
+  assert.equal(pixelRatioFor('high', NaN), 1);
+  assert.ok(visibleCount('low', 700, 'grass') < visibleCount('high', 700, 'grass'));
+  assert.equal(visibleCount('high', 160, 'flower'), 160);
+  assert.ok(QUALITY.low.shadows === false && QUALITY.high.shadows === true);
+});
+
+test('العالم: البركة بعيدة عن المنصة، والمنصة مستوية، وفي زهور وشجيرات', () => {
+  const w = buildWorld(11);
+  const mid = (w.size * w.cell) / 2;
+  const dPond = Math.hypot(w.pond.x - mid, w.pond.z - mid);
+  assert.ok(dPond >= 18, 'البركة قريبة من المنصة: ' + dPond);
+  const base = sampleHeight(w.map, mid, mid);
+  for (let a = 0; a < 6.28; a += 0.7) {
+    for (const r of [0.5, 1.2, 1.9]) {
+      const h = sampleHeight(w.map, mid + Math.cos(a) * r, mid + Math.sin(a) * r);
+      assert.ok(Math.abs(h - base) < 0.05, 'المنصة مش مستوية عند r=' + r);
+    }
+  }
+  assert.ok(w.flowers.length > 0 && w.bushes.length > 0);
+  assert.ok(w.flowers.every((f) => FLOWER_COLORS.includes(f.color)));
+  assert.equal(SPAWN_RADIUS, 2.2);
+});
+
+test('الملفات: المقدمة والجودة والمشهد والكاميرا موجودين وبيتربطوا', () => {
+  const html = read('world.html');
+  for (const id of ['skipBtn', 'qualBtn', 'shotBtn', 'rain']) {
+    assert.ok(html.includes('id="' + id + '"'), 'ناقص ' + id);
+  }
+  const app = read('world/app.js');
+  assert.ok(app.includes("from './scene.js'") && app.includes("from './timeline.js'"));
+  for (const f of ['scene.js', 'cast.js', 'codeRain.js', 'app.js', 'girl.js', 'materials.js']) {
+    assert.ok(fs.existsSync(path.join(ROOT, 'world', f)), 'ملف ناقص: ' + f);
   }
 });
