@@ -211,6 +211,32 @@ body{
 .msg .status .st.fail{color:#ff8a8a}
 .msg .status button.retry{background:transparent;border:1px solid #4a3350;color:#ffb3b3;border-radius:999px;font-size:11px;padding:1px 8px;cursor:pointer}
 
+/* ---------- الجولة ٢: أهم ٣ اقتراحات من الفريق ---------- */
+/* (أ) أداء: إزالة blur والظلال الثقيلة — أجهزة ٤ جيجا كانت بتتهته */
+.tabs{background:#0c1226;backdrop-filter:none}
+@media (max-width:520px){.composer{background:#0c1226;backdrop-filter:none}}
+.sheet,.art-modal{backdrop-filter:none;background:rgba(4,7,16,.82)}
+.tab[aria-current="page"]{box-shadow:none}
+/* (ب) أهداف لمس ٤٤px على الموبايل */
+@media (max-width:520px){
+  .tab{min-height:44px;padding:10px 13px;font-size:13.5px}
+  .tab .ti{font-size:15px}
+  .pill,.tool-btn{min-height:44px}
+  .composer button,.composer .send{min-width:44px;min-height:44px}
+  .art-chip{min-height:44px;display:inline-flex;align-items:center}
+}
+/* (ج) مقياس خطوط واحد: عنوان ٨٠٠، نص ٤٠٠، حالة ٥٠٠ */
+.who h1{font-weight:800}
+body{font-weight:400}
+.msg .head,.msg .status,.tab,.chip{font-weight:500}
+/* (د) لون أكسنت واحد للتفاعل؛ الأخضر للنجاح والأحمر للخطأ فقط */
+.tab[aria-current="page"]{background:var(--teal);border-color:var(--teal);color:#04211d}
+.chip,.pill,.tool-btn{transition:border-color .15s ease,color .15s ease,background .15s ease}
+/* (هـ) منع قفز التخطيط */
+.msg{min-height:0}
+.msg.thinking{min-height:58px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
 </style>
 </head>
 <body>
