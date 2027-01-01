@@ -24,6 +24,7 @@ header svg rect{fill:var(--card)!important;stroke:var(--edge)}
 .chip{flex:0 0 auto;background:var(--card);border:1px solid var(--edge);border-radius:99px;padding:6px 11px 6px 7px;
  font-size:12px;min-height:36px;display:inline-flex;gap:7px;align-items:center;box-shadow:0 1px 2px rgba(31,36,33,.05)}
 .chip b{color:var(--ink);font-weight:700}.chip small{color:var(--dim)}
+.chip.off{opacity:.6;border-style:dashed}
 .chip[data-dept="الرؤساء"]{background:color-mix(in srgb,var(--accent) 7%,var(--card))}
 .chip[data-dept="الكود"]{background:color-mix(in srgb,#3B6FA8 8%,var(--card))}
 .chip[data-dept="المحتوى"]{background:color-mix(in srgb,#A8752B 8%,var(--card))}
@@ -84,10 +85,19 @@ var MEMBERS=[
  {id:'instinct',name:'إنستنكت',role:'الوكيل الحقيقي · أدوات ومتصفح وملفات',dept:'الرؤساء',server:false,icon:'✳',hue:150,real:true},
  {id:'gh-tools',name:'أدوات جيت هاب',role:'يرصد الجديد ويجرّبه ويربط المفيد · شغّال يوميًا',dept:'الكود',server:false,icon:'⌥',hue:200,real:true}
 ,{id:'hyv',name:'هايڤ',role:'مراجع ومنفّذ كود · يرد عن طريق الوكيل الحقيقي',dept:'الكود',server:false,real:true,img:'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2252%22%20height%3D%2252%22%20viewBox%3D%220%200%2052%2052%22%3E%3Crect%20width%3D%2252%22%20height%3D%2252%22%20rx%3D%2226%22%20fill%3D%22%231F5C3F%22%2F%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2226%22%20r%3D%2223%22%20fill%3D%22none%22%20stroke%3D%22%23E3B34C%22%20stroke-width%3D%223%22%2F%3E%3Cpath%20d%3D%22M18%2038V25a8%208%200%200%201%2016%200v13z%22%20fill%3D%22none%22%20stroke%3D%22%23E3B34C%22%20stroke-width%3D%222.5%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M26%2020c-2%202.8-3.5%204.6-3.5%206.9a3.5%203.5%200%200%200%207%200c0-2.3-1.5-4.1-3.5-6.9z%22%20fill%3D%22%23F7F8F4%22%2F%3E%3Cpath%20d%3D%22M14%2038h24%22%20stroke%3D%22%23E3B34C%22%20stroke-width%3D%222.5%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E'}
+,{id:'coord',name:'منسّق',call:'منسق',role:'ينسّق الطلب ويوزّع الخطوات · يرد عن طريق السيرفر groq-qwen',dept:'الرؤساء',server:true,via:'groq-qwen',icon:'⇄',hue:45,system:'انت منسّق فريق مشكاة. رتّب طلب أحمد في خطوات قصيرة مرقّمة، وقول كل خطوة تناسب مين من أعضاء الغرفة. من غير مقدمات ولا كلام عام، وبالعربي المصري البسيط.'}
+,{id:'researcher',name:'باحث',call:'باحث',role:'يجاوب من معرفته بس ومش بيتصفح الإنترنت · يرد عن طريق السيرفر or-ultra',dept:'البيانات',server:true,via:'or-ultra',icon:'؟',hue:190,system:'انت باحث في فريق مشكاة. بتجاوب من معرفتك العامة بس، ومش بتقدر تفتح روابط أو تتصفح الإنترنت. لو السؤال محتاج معلومة حديثة أو رابط، قول ده صراحة واقترح مصدر يتراجع يدويًا. بالعربي المصري البسيط، ومن غير ما تدّعي إنك بحثت.'}
+,{id:'memory-keeper',name:'أمين الذاكرة',call:'الذاكرة',role:'يلخّص اللي اتقال في الغرفة وما اتقرر فيه · يرد عن طريق السيرفر nv-nano',dept:'المراجعة',server:true,via:'nv-nano',icon:'✎',hue:160,system:'انت أمين ذاكرة فريق مشكاة. لخّص الرسائل اللي في الغرفة في نقط قصيرة، وافصل بين "اتقال" و"اتقرر". لو مفيش قرار واضح قول "مفيش قرار لسه". متضيفش حاجة مش موجودة في النص.'}
+,{id:'translator',name:'مترجم',call:'مترجم',role:'ترجمة عربي وإنجليزي · يرد عن طريق السيرفر groq-allam',dept:'الترجمة',server:true,via:'groq-allam',icon:'文',hue:300,system:'انت مترجم في فريق مشكاة. ترجم النص من العربي للإنجليزي أو العكس حسب لغته، بأمانة ومن غير إضافة ولا شرح. لو فيه مصطلح تقني خلّيه زي ما هو بين قوسين.'}
+,{id:'mistral',name:'Mistral',call:'Mistral',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'البيانات',server:true,via:'mistral',needKey:true,icon:'M',hue:25}
+,{id:'cerebras',name:'Cerebras',call:'Cerebras',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'الكود',server:true,via:'cerebras',needKey:true,icon:'C',hue:200}
+,{id:'sambanova',name:'SambaNova',call:'SambaNova',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'المحتوى',server:true,via:'sambanova',needKey:true,icon:'S',hue:120}
+,{id:'cf-workers-ai',name:'Cloudflare AI',call:'Cloudflare',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'البيانات',server:true,via:'cf-workers-ai',needKey:true,icon:'CF',hue:35}
+,{id:'cohere',name:'Cohere',call:'Cohere',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'المراجعة',server:true,via:'cohere',needKey:true,icon:'Co',hue:260}
 ];
 var room=document.getElementById('room'),team=document.getElementById('team');
 function ava(m){if(m&&m.img)return '<img class="ava" alt="" src="'+m.img+'">';var h=(m&&m.hue)||45;var ic=(m&&m.icon)||'◆';var svg='<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52"><rect width="52" height="52" rx="26" fill="#0b1030"/><circle cx="26" cy="26" r="23" fill="none" stroke="hsl('+h+',85%,60%)" stroke-width="3"/><text x="26" y="33" font-size="17" text-anchor="middle" fill="hsl('+h+',90%,72%)" font-family="sans-serif" font-weight="bold">'+ic+'</text></svg>';return '<img class="ava" alt="" src="data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'">';}
-MEMBERS.forEach(function(m){var c=document.createElement('span');c.className='chip';c.setAttribute('data-dept',m.dept);c.innerHTML=ava(m)+'<b></b> <small></small>';c.querySelector('b').textContent=m.name;c.querySelector('small').textContent=m.dept;team.appendChild(c);});
+MEMBERS.forEach(function(m){var c=document.createElement('span');c.className='chip';c.setAttribute('data-dept',m.dept);c.innerHTML=ava(m)+'<b></b> <small></small>';c.querySelector('b').textContent=m.name;c.querySelector('small').textContent=m.needKey?m.dept+' · محتاج مفتاح':m.dept;if(m.needKey){c.className+=' off';c.title='محتاج مفتاح على الريلاي';}team.appendChild(c);});
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 var stick=true;addEventListener('scroll',function(){var d=document.documentElement;stick=(d.scrollHeight-(scrollY+innerHeight))<260;},{passive:true});
 function down(force){if(force||stick)requestAnimationFrame(function(){scrollTo(0,document.documentElement.scrollHeight);});}
@@ -95,10 +105,13 @@ function add(m,text,cls,via){var el=document.createElement('div');el.className='
  el.innerHTML='<div class="head">'+(m?ava(m):'')+'<b>'+esc(m?m.name:'الفريق')+'</b><span class="role">'+esc(m?m.role+' · '+m.dept:'')+'</span>'+(via?'<span class="via">'+esc(via)+'</span>':'')+'</div><div>'+esc(text)+'</div>';
  room.appendChild(el);down(cls==='me');return el;}
 function byId(id){return MEMBERS.filter(function(m){return m.id===id;})[0];}
-function ask(id,task){var m=byId(id);var el=add(m,'بيفكّر وبيجهّز الرد…','thinking','السيرفر');
+function ask(id,task){var m=byId(id);
+ if(m&&m.needKey){var e0=add(m,'','err','');e0.querySelector('div:last-child').textContent='محتاج مفتاح على الريلاي عشان يرد. لما المفتاح يتضاف هيرد، ولحد ما يحصل مش هرد باسمه بموديل تاني.';return Promise.resolve();}
+ var el=add(m,'بيفكّر وبيجهّز الرد…','thinking','السيرفر');
  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
  var killer=ctl?setTimeout(function(){try{ctl.abort();}catch(e){}},45000):null;
- var body={provider:id,messages:[{role:'user',content:task}]};
+ var body={provider:(m&&m.via)||id,messages:[{role:'user',content:task}]};
+ if(m&&m.system)body.system=m.system;
  var nim={qwen:'qwen/qwen4-35b-a3b'}[id];if(nim){body.provider='nv-ultra';body.model=nim;}
  return fetch(RELAY+'/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
  .then(function(r){if(killer)clearTimeout(killer);return r.json();})
@@ -154,10 +167,30 @@ function pollReal(){
 /* ---------- طابور الإرسال: رسالة ورا رسالة من غير ما تضيع ---------- */
 var busy=false,queue=[];
 function flushNext(){if(!queue.length)return;var t=queue.shift();document.getElementById('input').value=t;submitText(t);}
+/* ---------- توجيه لعضو بعينه: "@منسق ..." أو "@الذاكرة ..." ---------- */
+function norm(s){return String(s||'').replace(/[ً-ٰٟـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase();}
+function callee(t){var n=norm(t).replace(/^\s*@\s*/,'');
+ for(var i=0;i<MEMBERS.length;i++){var m=MEMBERS[i];if(!m.call)continue;var c=norm(m.call);
+  if(n.indexOf(c)===0){var rest=n.slice(c.length);if(rest===''||/^[\s:،,]/.test(rest))return m;}}
+ return null;}
+function roomContext(){return [].slice.call(room.querySelectorAll('.msg:not(.thinking)')).slice(-20).map(function(el){
+ var b=el.querySelector('.head b');var d=el.querySelector('.head ~ div');return (b?b.textContent:'')+': '+(d?d.textContent:'');}).join('\n');}
+function routeTo(m,t){
+ var task='انت عضو في فريق مشكاة، وأحمد المدير طلب: '+t+'\nفكّر وجهّز ردك بنفسك ورد بسرعة وبشكل عملي.';
+ if(m.id!=='memory-keeper')return ask(m.id,task);
+ /* أمين الذاكرة: بيقرا الذاكرة بس (GET) ويلخّص الغرفة، ومش بيكتب فيها */
+ return fetch(RELAY+'/q/memory').then(function(r){return r.json();}).then(function(j){
+   return (j.memory||[]).filter(function(it){return it&&it.text&&!/^(ASK|REPLY)\|/.test(it.text);}).slice(-10).map(function(it){return '- '+it.text;}).join('\n');
+ }).catch(function(){return '';}).then(function(mem){
+   return ask(m.id,'الرسائل اللي في الغرفة دلوقتي:\n'+roomContext()+(mem?'\n\nملاحظات محفوظة في الذاكرة:\n'+mem:'')+'\n\nلخّص اللي اتقال وما اتقرر فيه.');
+ });
+}
 function submitText(t){
  add({name:'أحمد',role:'المدير',dept:'الرئيس التنفيذي'},t,'me');
  var wantsReal=/^@?(إنستنكت|انستنكت|instinct)/.test(t)||/أدوات جيت هاب/.test(t);
  if(wantsReal){askReal(t,/أدوات جيت هاب/.test(t)?'gh-tools':'instinct');busy=false;flushNext();return Promise.resolve();}
+ var target=callee(t);
+ if(target)return routeTo(target,t);
  var task='انت عضو في فريق مشكاة، وأحمد المدير طلب: '+t+'\nفكّر وجهّز ردك بنفسك ورد بسرعة وبشكل عملي، وتعاون مع الأقسام التانية لو محتاج.';
  return Promise.all(['nv-ultra','groq','nv-nano'].map(function(id){return ask(id,task);}));
 }
