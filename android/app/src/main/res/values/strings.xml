@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">مشكاة</string>
+    <string name="open_failed">ما فيش برنامج يفتح الرابط ده</string>
+    <string name="offline_title">مفيش اتصال بالإنترنت</string>
+    <string name="offline_body">اتأكد من النت وجرّب تاني.</string>
+    <string name="retry">جرّب تاني</string>
+</resources>
