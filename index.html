@@ -1061,7 +1061,16 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
 
     poll: function () {
       var self = this;
-      return fetch(A.RELAY + '/q/events?since=' + this.seq).then(function (r) { return r.json(); }).then(function (j) {
+      return fetch(A.RELAY + '/q/events?since=' + this.seq).then(function (r) {
+        if (r.status === 403) {
+          if (!self.locked) { self.locked = true; self.emit({ type:'note', text:'الحساب اللي فاتح دلوقتي مش مسموح له يدخل الغرفة دي. تقدر تدخل كزائر.', meta:{ kind:'locked' } }); }
+          if (self.timer) { clearTimeout(self.timer); self.timer = null; }
+          self.polling = false;
+          return { __locked:true };
+        }
+        return r.json();
+      }).then(function (j) {
+        if (!j || j.__locked) return;
         if (j.driver) self.setDriver(j.driver);
         var evs = j.events || [];
         for (var i = 0; i < evs.length; i++) {
@@ -1425,8 +1434,15 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         '</div><div class="body">' + esc(ev.text) + '</div>' +
         '<div class="status"><span>' + fmtTime(ev.ts) + '</span><span class="st ok">وصل ✓</span></div>';
     } else if (ev.type === 'note') {
+      if (ev.text && ev.text.indexOf('محاولة دخول مرفوضة') >= 0) return;
       if (ev.meta && ev.meta.kind === 'fail') { clearThinking(); clearQueued(); }
       el.className = 'msg sys' + (ev.warn || (ev.meta && ev.meta.kind === 'fail') ? ' warn' : '');
+      if (ev.meta && ev.meta.kind === 'locked') {
+        el.className = 'msg sys warn';
+        el.innerHTML = esc(ev.text) + '<div class="status"><button class="retry" type="button">خروج من الحساب</button></div>';
+        el.querySelector('.retry').addEventListener('click', leaveAccount);
+        roomEl.appendChild(el); scrollDown(); return;
+      }
       el.innerHTML = esc(ev.text) + ((ev.meta && ev.meta.retry) ? '<div class="status"><button class="retry" type="button">إعادة إرسال</button></div>' : '');
       var rb = el.querySelector('.retry');
       if (rb) rb.addEventListener('click', function () { if (lastSent) { R.send(lastSent); } });
@@ -1836,7 +1852,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       .then(function (r) { return r.json(); })
       .then(function (j) {
         var u = j && j.user;
-        if (!u) { try { localStorage.removeItem('mt_user'); } catch (e) {} USER_TOKEN = ''; return done(false); }
+        if (!u) { sendUserHeader(USER_TOKEN); return done(false); }
         ME = u;
         var rooms = u.rooms || [];
         var ok = rooms.indexOf('all') >= 0 || rooms.indexOf(roomKey) >= 0;
@@ -1857,7 +1873,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         paintIdentity(u);
         done(false);
       })
-      .catch(function () { done(false); });
+      .catch(function () { sendUserHeader(USER_TOKEN); done(false); });
   }
   bootIdentity(function (locked) {
     if (locked) return;
