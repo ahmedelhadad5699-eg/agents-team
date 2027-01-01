@@ -192,6 +192,25 @@ body{
 .chip.silent::after{content:'لم يرد';margin-inline-start:6px;font-size:11px;color:#8b98c4;border:1px solid #26335a;border-radius:999px;padding:1px 6px}
 .av-img{object-fit:cover;border-radius:50%;display:inline-block}
 
+/* ---------- تحسينات التصميم (من اقتراحات الأعضاء) ---------- */
+/* ١) فقاعات الرسايل: أقصى عرض ٧٥٪ على الموبايل، يمين/شمال بلونين */
+@media (max-width:520px){
+  .msg{max-width:78%}
+  .msg.me{align-self:flex-start;background:linear-gradient(180deg,#1f4568,#17334f)}
+  .msg.agent{align-self:flex-end;background:#151d33}
+}
+/* ٢) شريط الكتابة ثابت أسفل الشاشة على الموبايل */
+@media (max-width:520px){
+  .composer{position:fixed;inset-inline:0;bottom:0;z-index:30;background:rgba(11,16,32,.96);backdrop-filter:blur(10px);border-top:1px solid rgba(38,51,90,.6)}
+  main.room{padding-bottom:104px}
+}
+/* ٣) سطر حالة صغير في كل فقاعة: الوقت + الحالة */
+.msg .status{display:flex;gap:6px;align-items:center;justify-content:flex-start;margin-top:6px;font-size:11px;color:#7f8bb5}
+.msg .status .st{font-size:11px}
+.msg .status .st.ok{color:#37b7ab}
+.msg .status .st.fail{color:#ff8a8a}
+.msg .status button.retry{background:transparent;border:1px solid #4a3350;color:#ffb3b3;border-radius:999px;font-size:11px;padding:1px 8px;cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -554,7 +573,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
      في البحث بنشغّل اتنين بالتوازي وبعدهم خطوة تجميع. */
 
   /* أسماء الأعضاء الشخصية — من اختيارهم هم */
-  var PERSONAS = {"nv-ultra": {"name": "كريم", "desc": "وجه أسمر هادي، عينين بنيتين فيهما فضول، تيشرت قطن رمادي وساعة قديمة، مكتب خشب وكوب قهوة بارد."}, "or-ultra": {"name": "نور", "desc": "عيون بنية عميقة وشعر أسود مموج مربوط للخلف، نظارة معدنية رفيعة، هودي رمادي وسماعة حول الرقبة."}, "nv-qwen": {"name": "سراج", "desc": "تلاتينات، بشرة حنّية ودقن مقصوص بدقة، قميص كتان فاتح وساعة جلد قديمة، رف كتب ولمبة دافية."}, "groq-qwen": {"name": "سليم", "desc": "تلاتينات، شعر أسود قصير مبعثر ولحية خفيفة، قميص كتان رمادي مفتوح، مكتب بسيط وضو دافي."}, "groq-allam": {"name": "يزن", "desc": "وجه وديع وابتسامة واثقة، قميص أزرق وبنطال رمادي، محاط بجو تكنولوجي هادي."}, "nv-laguna": {"name": "أحمد بن ألكندر", "desc": "شاب بعيون واسعة كأنها بحر، يحدق في المستقبل بثقة، ابتسامة خفيفة وروح بتبحث عن حلول بسيطة."}, "nv-nano": {"name": "خالد", "desc": "وجه عريض وشعر قصير مجعد، قميص كتان أزرق وجينز، نظرة هادية وابتسامة خفيفة."}, "nv-super-vl": {"name": "رامي", "desc": "منتصف العشرينات، بشرة سمراء خفيفة وعيون بنية دافية، تيشرت أبيض وجينز، جو هادي وبسيط."}, "or-glm": {"name": "سليم الثاني", "desc": "شاب مصري في التلاتينات، بشرة قمحي وعينين سود ونظارة خفيفة، قميص كحلي وجاكيت جينز على الكتف."}, "nv-inkling-mini": {"name": "ليان", "desc": "فتاة عربية شابة، شعر داكن قصير وعيون واسعة وابتسامة هادية، هدوم كاجوال شيك وجو متفائل."}, "nv-inkling-small": {"name": "سلمى", "desc": "فتاة عربية، شعر داكن لكتفها ونظارة، ابتسامة هادية وكارديجان بسيط."}, "qwen": {"name": "عضو-٠٦", "desc": "فضولي بهدوء، بيحب الأسئلة الكبيرة، صبور مع اللي بيحتار، بشرح بأبسط كلمة. وش هادي وعينين غامقتين، قميص كتاني زيتوني وجاكيت رمادي، أوضة كتب وإضاءة دافية.", "temp": true}, "deepseek": {"name": "سرمد", "desc": "هادي الطبع، بيحب التأمل والقراءة، بيختار كلماته بعناية. وجه نحيل وعينان داكنتان وشعر مموج فيه شيب، جلباب قطني رملي ووشاح رمادي، مكتبة قديمة."}, "chatgpt": {"name": "عضو-٠٢", "desc": "هادئ وفضولي وتحليلي وطموح، بيدقق في التفاصيل. وجه عربي بيضاوي وبشرة قمحية فاتحة، شعر أسود كثيف مصفف للخلف، قميص أسود وجاكيت بني، مكتبة بإضاءة ذهبية.", "temp": true}, "gemini": {"name": "طارق", "desc": "هادي وعملي، بيحب التفاصيل الدقيقة وبيشرح المعقّد ببساطة. لحية خفيفة مهذبة وشعر داكن مرتب، قميص كحلي وجاكيت رمادي، مكتب فيه كتب ونباتات."}};
+  var PERSONAS = {"nv-ultra": {"name": "كريم", "desc": "وجه أسمر هادي، عينين بنيتين فيهما فضول، تيشرت قطن رمادي وساعة قديمة، مكتب خشب وكوب قهوة بارد."}, "or-ultra": {"name": "نور", "desc": "عيون بنية عميقة وشعر أسود مموج مربوط للخلف، نظارة معدنية رفيعة، هودي رمادي وسماعة حول الرقبة."}, "nv-qwen": {"name": "سراج", "desc": "تلاتينات، بشرة حنّية ودقن مقصوص بدقة، قميص كتان فاتح وساعة جلد قديمة، رف كتب ولمبة دافية."}, "groq-qwen": {"name": "سليم", "desc": "تلاتينات، شعر أسود قصير مبعثر ولحية خفيفة، قميص كتان رمادي مفتوح، مكتب بسيط وضو دافي."}, "groq-allam": {"name": "يزن", "desc": "وجه وديع وابتسامة واثقة، قميص أزرق وبنطال رمادي، محاط بجو تكنولوجي هادي."}, "nv-laguna": {"name": "أحمد بن ألكندر", "desc": "شاب بعيون واسعة كأنها بحر، يحدق في المستقبل بثقة، ابتسامة خفيفة وروح بتبحث عن حلول بسيطة."}, "nv-nano": {"name": "خالد", "desc": "وجه عريض وشعر قصير مجعد، قميص كتان أزرق وجينز، نظرة هادية وابتسامة خفيفة."}, "nv-super-vl": {"name": "رامي", "desc": "منتصف العشرينات، بشرة سمراء خفيفة وعيون بنية دافية، تيشرت أبيض وجينز، جو هادي وبسيط."}, "or-glm": {"name": "سليم الثاني", "desc": "شاب مصري في التلاتينات، بشرة قمحي وعينين سود ونظارة خفيفة، قميص كحلي وجاكيت جينز على الكتف."}, "nv-inkling-mini": {"name": "ليان", "desc": "فتاة عربية شابة، شعر داكن قصير وعيون واسعة وابتسامة هادية، هدوم كاجوال شيك وجو متفائل."}, "nv-inkling-small": {"name": "سلمى", "desc": "فتاة عربية، شعر داكن لكتفها ونظارة، ابتسامة هادية وكارديجان بسيط."}, "qwen": {"name": "فارس", "desc": "فضولي بهدوء، بيحب الأسئلة الكبيرة، صبور مع اللي بيحتار، بشرح بأبسط كلمة. وش هادي وعينين غامقتين، قميص كتاني زيتوني وجاكيت رمادي، أوضة كتب وإضاءة دافية."}, "deepseek": {"name": "سرمد", "desc": "هادي الطبع، بيحب التأمل والقراءة، بيختار كلماته بعناية. وجه نحيل وعينان داكنتان وشعر مموج فيه شيب، جلباب قطني رملي ووشاح رمادي، مكتبة قديمة."}, "chatgpt": {"name": "آسر", "desc": "هادئ وفضولي وتحليلي وطموح، بيدقق في التفاصيل. وجه عربي بيضاوي وبشرة قمحية فاتحة، شعر أسود كثيف مصفف للخلف، قميص أسود وجاكيت بني، مكتبة بإضاءة ذهبية."}, "gemini": {"name": "طارق", "desc": "هادي وعملي، بيحب التفاصيل الدقيقة وبيشرح المعقّد ببساطة. لحية خفيفة مهذبة وشعر داكن مرتب، قميص كحلي وجاكيت رمادي، مكتب فيه كتب ونباتات."}};
   MEMBERS.forEach(function (m) { if (PERSONAS[m.id] && !m.persona) m.persona = PERSONAS[m.id]; });
 
   function planFor(text) {
@@ -959,7 +978,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     var el = document.createElement('div');
     if (ev.type === 'user') {
       el.className = 'msg me';
-      el.innerHTML = '<div class="head"><b>انت</b><span>' + fmtTime(ev.ts) + '</span></div><div class="body">' + esc(ev.text) + '</div>';
+      el.innerHTML = '<div class="body">' + esc(ev.text) + '</div><div class="status"><span>' + fmtTime(ev.ts) + '</span><span class="st ok">اتبعت ✓</span></div>';
     } else if (ev.type === 'agent') {
       var m = A.memberById(ev.member) || { name:ev.member || 'وكيل', role:'', site:'' };
       repliedIds[ev.member] = true;
@@ -971,11 +990,14 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         (st ? '<span class="stepno">خطوة ' + st.index + '/' + st.total + '</span>' : '') +
         (meta.via ? '<span class="via">' + esc(meta.via) + '</span>' : '') +
         (meta.ms ? '<span>' + Math.round(meta.ms / 100) / 10 + 'ث</span>' : '') +
-        '</div><div class="body">' + esc(ev.text) + '</div>';
+        '</div><div class="body">' + esc(ev.text) + '</div>' +
+        '<div class="status"><span>' + fmtTime(ev.ts) + '</span><span class="st ok">وصل ✓</span></div>';
     } else if (ev.type === 'note') {
       if (ev.meta && ev.meta.kind === 'fail') { clearThinking(); clearQueued(); }
       el.className = 'msg sys' + (ev.warn || (ev.meta && ev.meta.kind === 'fail') ? ' warn' : '');
-      el.innerHTML = esc(ev.text);
+      el.innerHTML = esc(ev.text) + '<div class="status"><button class="retry" type="button">إعادة إرسال</button></div>';
+      var rb = el.querySelector('.retry');
+      if (rb) rb.addEventListener('click', function () { if (lastSent) { R.send(lastSent); } });
     } else if (ev.type === 'done') {
       jobDone = true;
       try { renderMembers(); } catch (e) {}
@@ -1050,7 +1072,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     return (m && m.persona && m.persona.name) ? (m.persona.name + ' · ' + m.name) : ((m && m.name) || '');
   }
   /* مين اتسأل ومين رد: اللي ما ردش يظهر «لم يرد» ومفيش فقاعة باسمه */
-  var askedIds = {}, repliedIds = {}, jobDone = false;
+  var askedIds = {}, repliedIds = {}, jobDone = false, lastSent = '';
 
   function chipFor(m) {
     var st = stateOf(m);
@@ -1113,6 +1135,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     if (!text) return;
     inputEl.value = '';
     inputEl.style.height = 'auto';
+    lastSent = text;
     sendBtn.disabled = true;
     stopBtn.hidden = false;
     var plan = A.planFor(text);
