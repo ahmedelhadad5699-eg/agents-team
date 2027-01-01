@@ -568,9 +568,11 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const url = new URL(req.url);
     const ip = req.headers.get('cf-connecting-ip') || 'x';
-    /* غرفة الرؤساء: نفس الوركر، DO تاني. /h/q/... = غرفة الرؤساء، /q/... = الغرفة العامة */
+    /* غرف متعددة: نفس الوركر، DO لكل غرفة. /code/q/... = غرفة الكود، /q/... = الغرفة العامة */
+    const ROOM_ALIAS = { h:'heads', code:'code', translate:'translate', data:'data', content:'content', review:'review', ceo:'ceo' };
     let roomName = 'team';
-    if (url.pathname.indexOf('/h/') === 0) { roomName = 'heads'; url.pathname = url.pathname.slice(2); }
+    const seg0 = url.pathname.split('/')[1] || '';
+    if (ROOM_ALIAS[seg0]) { roomName = 'room-' + ROOM_ALIAS[seg0]; url.pathname = url.pathname.slice(seg0.length + 1); }
 
     if (req.method === 'OPTIONS') return new Response(null, { status:204, headers:corsHeaders(origin) });
 
