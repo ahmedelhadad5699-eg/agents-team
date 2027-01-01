@@ -655,29 +655,12 @@ pre{background:#121a33;border:1px solid #26335a;border-radius:12px;padding:10px;
 .small{font-size:12px;color:#8b98c4}
 </style>
 <h2>دعوة عضو جديد</h2>
-<p class="small">المالك بس اللي معاه توكن الدرايفر يقدر يعمل دعوة. العضو يدخل بكود الدعوة وياخد توكن خاص بيه.</p>
-<h3>١) المالك: اعمل دعوة</h3>
-<input id="tok" placeholder="توكن المالك (الدرايفر)">
-<input id="name" placeholder="اسم العضو">
-<select id="role"><option value="viewer">قراءة فقط</option><option value="editor">يقدر يبعت</option></select>
-<div class="row" id="rooms"></div>
-<button onclick="mk()">اعمل كود دعوة</button>
-<pre id="out1">—</pre>
-<h3>٢) العضو: ادخل بالكود</h3>
+<p class="small">حط كود الدعوة اللي وصلك، وهتاخد لينك خاص بيك. مفيش أي توكن إدارة في الصفحة دي.</p>
+<h3>ادخل بكود الدعوة</h3>
 <input id="code" placeholder="كود الدعوة (inv-xxxxxx)">
 <button onclick="join()">دخول</button>
 <pre id="out2">—</pre>
 <script>
-const ROOMS=[['all','الكل'],['ceo','الرئيس التنفيذي'],['heads','الرؤساء'],['code','الكود'],['content','المحتوى'],['translate','الترجمة'],['review','المراجعة'],['data','البيانات']];
-document.getElementById('rooms').innerHTML=ROOMS.map(([k,l])=>'<label><input type="checkbox" value="'+k+'"> '+l+'</label>').join('');
-async function mk(){
-  const tok=document.getElementById('tok').value.trim();
-  const rooms=[...document.querySelectorAll('#rooms input:checked')].map(i=>i.value);
-  const body={name:document.getElementById('name').value.trim()||'ضيف',role:document.getElementById('role').value,rooms:rooms.length?rooms:['all'],canSend:document.getElementById('role').value==='editor'};
-  const r=await fetch('/q/invite',{method:'POST',headers:{'content-type':'application/json','x-driver':tok},body:JSON.stringify(body)});
-  const j=await r.json();
-  document.getElementById('out1').textContent=r.ok?('كود الدعوة: '+j.invite.code+'\\nالغرف: '+j.invite.rooms.join(', ')+'\\n'+(j.invite.canSend?'يقدر يبعت':'قراءة فقط')):('مرفوض: '+(j.error&&j.error.message||r.status));
-}
 async function join(){
   const code=document.getElementById('code').value.trim();
   const r=await fetch('/q/join',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
