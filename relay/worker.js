@@ -31,7 +31,7 @@ const PROVIDERS = {
   'open-free':  { kind:'openai', url:'https://text.pollinations.ai/openai', key:'NO_KEY', model:'openai' }
 };
 
-const DRIVER_SHA256 = '2174156ea9e1fbcc29b0610ffdf0195e439ff73b1af1a9ea0e93b1f229742a90';
+const DRIVER_SHA256 = '5ca56075cd54346cf82bb4fb59d386b541c55aa467301364a54bec348f63b6d3';
 
 function corsHeaders(origin) {
   const ok = ALLOW_ORIGINS.indexOf(origin) >= 0;
