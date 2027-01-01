@@ -31,7 +31,7 @@ const PROVIDERS = {
   'open-free':  { kind:'openai', url:'https://text.pollinations.ai/openai', key:'NO_KEY', model:'openai' }
 };
 
-const DRIVER_SHA256 = 'cd3e8cb0c8f518994197d07d96ae07bb74422320ee5edc838e650ff6be815a55';
+const DRIVER_SHA256 = '3c48be1a36764a9527ab3f7ce41d552c03a8f83b7cb0cdc360ee5c4673ece3ae';
 
 function corsHeaders(origin) {
   const ok = ALLOW_ORIGINS.indexOf(origin) >= 0;
@@ -599,7 +599,7 @@ export default {
       const sub = url.pathname.slice(2);
       const id = env.ROOM.idFromName('team');
       const stub = env.ROOM.get(id);
-      const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys'];
+      const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys', '/q/send'];
       if (driverOnly.indexOf(url.pathname) >= 0) {
         if (!(await driverOk(req, env))) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
       }
