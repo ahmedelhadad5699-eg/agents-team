@@ -36,7 +36,7 @@ body{
 .chip .dot{width:7px;height:7px;box-shadow:none}
 .chip.dim{opacity:.55}
 
-.room{flex:1;padding:4px 14px 18px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.room{padding:4px 14px 18px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:88%;border-radius:var(--r);padding:10px 13px;font-size:14.5px;white-space:pre-wrap;word-break:break-word;animation:in .18s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .msg.me{align-self:flex-start;background:linear-gradient(180deg,#1b3a5c,#16304d);border:1px solid #24456b}
@@ -234,7 +234,7 @@ body{font-weight:400}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ---------- الجولة ٣ (اقتراح gemini): منع التسرب الأفقي وقصّ الأسماء الطويلة ---------- */
-html,body{overflow-x:clip;overflow-y:visible}
+
 .roster{min-width:0}
 .chip{max-width:100%;min-width:0}
 .chip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:56vw;display:inline-block;vertical-align:bottom}
@@ -296,9 +296,8 @@ html,body{overflow-x:clip;overflow-y:visible}
  --nx-shadow:0 18px 50px rgba(0,0,0,.22);
 }
 html{min-height:100%;background:var(--nx-bg);scroll-behavior:smooth;scroll-padding-top:72px}
-body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-body.kb-open{padding-bottom:calc(92px + var(--kb,0px) + env(safe-area-inset-bottom))}
-body{min-height:100vh;min-height:100dvh;min-width:320px;gap:0;overflow-x:clip;
+
+body{min-height:100dvh;min-width:320px;gap:0;
  background:radial-gradient(ellipse at 50% -24%,rgba(63,91,130,.30),transparent 56%),
  linear-gradient(180deg,#0a1423 0%,#070d18 62%,#09111e 100%);color:var(--nx-text)}
 body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.22;
@@ -342,7 +341,7 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
 .step.doing{border-color:#ad8b50;color:#f2dfb4}.step.done{border-color:#35634e;color:#bfe8d2}
 .room{width:calc(100% - 24px);max-width:1120px;align-self:center;min-height:240px;margin:12px auto 10px;padding:18px 16px 22px;gap:13px;
  border:1px solid rgba(48,69,96,.82);border-radius:21px;background:linear-gradient(180deg,rgba(15,29,48,.97),rgba(10,20,35,.98));box-shadow:var(--nx-shadow);
- overflow-y:auto;overscroll-behavior:contain;scrollbar-color:#354a65 transparent}
+ padding-bottom:calc(120px + env(safe-area-inset-bottom))}
 .msg{max-width:min(88%,780px);padding:12px 15px;border-radius:17px;font-size:14px;line-height:1.75;box-shadow:0 3px 12px rgba(0,0,0,.09)}
 .msg.me{background:linear-gradient(145deg,#263f5d,#1a304a);border:1px solid #3c5875;border-bottom-left-radius:5px}
 .msg.agent{background:linear-gradient(145deg,#182b43,#14243a);border:1px solid #304761;border-bottom-right-radius:5px}
@@ -481,4 +480,3 @@ html.light .about{border-top-color:#DCE3EF}
 html.light .about h3{color:#7E5C21}
 html.light .about p{color:#5B6B84}
 html.light .about img{border-color:#DCC79A;box-shadow:0 14px 34px rgba(17,26,40,.16)}
-
