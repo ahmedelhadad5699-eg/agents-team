@@ -151,7 +151,22 @@
       var self = this;
       return fetch(A.RELAY + '/q/events?since=' + this.seq).then(function (r) {
         if (r.status === 403) {
-          if (!self.locked) { self.locked = true; self.emit({ type:'note', text:'الحساب اللي فاتح دلوقتي مش مسموح له يدخل الغرفة دي. تقدر تدخل كزائر.', meta:{ kind:'locked' } }); }
+          var healed = false;
+          try {
+            if (localStorage.getItem('mt_user') && !sessionStorage.getItem('mt_healed')) {
+              localStorage.removeItem('mt_user');
+              sessionStorage.setItem('mt_healed', '1');
+              healed = true;
+            }
+          } catch (e) {}
+          if (healed) {
+            self.emit({ type:'note', text:'كان فيه جلسة قديمة مش مسموح لها بالغرفة دي — اتنضفت، وبعيد التحميل كزائر.', meta:{ kind:'route' } });
+            if (self.timer) { clearTimeout(self.timer); self.timer = null; }
+            self.polling = false;
+            setTimeout(function () { location.reload(); }, 700);
+            return { __locked:true };
+          }
+          if (!self.locked) { self.locked = true; self.emit({ type:'note', text:'الغرفة دي مش متاحة للحساب الحالي. جرّب تعيد تحميل الصفحة.', meta:{ kind:'locked' } }); }
           if (self.timer) { clearTimeout(self.timer); self.timer = null; }
           self.polling = false;
           return { __locked:true };
