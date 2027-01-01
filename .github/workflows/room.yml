@@ -56,7 +56,8 @@ jobs:
           bot_last = [c for c in comments if c['user']['type'] == 'Bot']
           if not owner_last:
               print('مفيش رسالة من صاحب الحساب'); raise SystemExit(0)
-          if bot_last and bot_last[-1]['created_at'] > owner_last[-1]['created_at']:
+          real_answers = [c for c in bot_last if not (c['body'] or '').startswith('تعذّر') and not (c['body'] or '').startswith('الـrelay')]
+          if real_answers and real_answers[-1]['created_at'] > owner_last[-1]['created_at']:
               print('آخر رسالة اترد عليها خلاص'); raise SystemExit(0)
 
           msgs = []
@@ -72,7 +73,9 @@ jobs:
           try:
               req = urllib.request.Request(RELAY + '/chat',
                                            data=json.dumps({'provider': 'groq', 'system': system, 'messages': msgs}).encode(),
-                                           headers={'content-type': 'application/json'}, method='POST')
+                                           headers={'content-type': 'application/json',
+                                                    'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) mishkat-room/1.0',
+                                                    'accept': 'application/json'}, method='POST')
               with urllib.request.urlopen(req, timeout=90) as r:
                   out = json.loads(r.read().decode())
               text = (out.get('text') or '').strip()
