@@ -165,6 +165,15 @@ body{
 .skip ul{margin:6px 0 0;padding-inline-start:18px}
 .skip li{margin:2px 0}
 
+/* صور الأعضاء زي واتساب */
+.av{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+ color:#fff;font-size:11px;font-weight:700;border:1px solid rgba(255,255,255,.35);margin-inline-end:6px;vertical-align:middle}
+.av-lg{width:38px;height:38px;font-size:16px}
+.chip .av{margin-inline-end:5px}
+.tool-btn{background:transparent;border:1px solid #26335a;color:#9fb3d6;border-radius:10px;width:34px;height:34px;
+ font-size:15px;line-height:1;cursor:pointer;margin-inline-end:6px}
+.tool-btn:hover{border-color:#3a4d7d;color:#dbe6ff}
+
 </style>
 </head>
 <body>
@@ -852,7 +861,7 @@ body{
       var meta = ev.meta || {};
       var st = stepOf(ev.job, ev.step);
       el.className = 'msg agent';
-      el.innerHTML = '<div class="head"><b>' + esc(m.name) + '</b>' +
+      el.innerHTML = '<div class="head">' + avatarFor(m) + '<b>' + esc(m.name) + '</b>' +
         '<span class="who-role">' + esc(m.role) + '</span>' +
         (st ? '<span class="stepno">خطوة ' + st.index + '/' + st.total + '</span>' : '') +
         (meta.via ? '<span class="via">' + esc(meta.via) + '</span>' : '') +
@@ -913,10 +922,25 @@ body{
     if (!driver.online) { base.waiting = true; base.text += ' · المتصفح مش متوصل'; }
     return base;
   }
+
+  /* ---------- صور الأعضاء (زي واتساب) ---------- */
+  function hashHue(id) {
+    var h = 0;
+    for (var i = 0; i < String(id).length; i++) h = (h * 31 + String(id).charCodeAt(i)) % 360;
+    return h;
+  }
+  function avatarFor(m, big) {
+    var name = (m && m.name) || '؟';
+    var id = (m && m.id) || name;
+    var ch = name.trim().charAt(0);
+    var hue = hashHue(id);
+    return '<span class="av' + (big ? ' av-lg' : '') + '" style="background:hsl(' + hue + ',62%,42%);border-color:hsl(' + hue + ',62%,58%)">' + esc(ch) + '</span>';
+  }
+
   function chipFor(m) {
     var st = stateOf(m);
     return '<div class="chip' + (st.ready ? '' : ' dim') + (st.server ? ' srv' : '') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
-      esc(m.name) + (m.slower ? ' <em class="slow">أبطأ</em>' : '') + ' <small>' + esc(m.role) + '</small></div>';
+      avatarFor(m) + esc(m.name) + (m.slower ? ' <em class="slow">أبطأ</em>' : '') + ' <small>' + esc(m.role) + '</small></div>';
   }
   function renderRoster() {
     var groups = {}, order = [];
@@ -984,6 +1008,134 @@ body{
     }
     renderPlan();
   }
+
+
+  /* ---------- ملفات بأي حجم: IndexedDB + رفع على قطع ---------- */
+  var DB = (function () {
+    var dbp = null;
+    function open() {
+      if (dbp) return dbp;
+      dbp = new Promise(function (res, rej) {
+        var r = indexedDB.open('agents-team', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('files', { keyPath:'id' }); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { rej(r.error); };
+      });
+      return dbp;
+    }
+    return {
+      put: function (rec) {
+        return open().then(function (db) {
+          return new Promise(function (res, rej) {
+            var tx = db.transaction('files', 'readwrite');
+            tx.objectStore('files').put(rec);
+            tx.oncomplete = function () { res(rec.id); };
+            tx.onerror = function () { rej(tx.error); };
+          });
+        });
+      },
+      get: function (id) {
+        return open().then(function (db) {
+          return new Promise(function (res, rej) {
+            var tx = db.transaction('files', 'readonly');
+            var rq = tx.objectStore('files').get(id);
+            rq.onsuccess = function () { res(rq.result); };
+            rq.onerror = function () { rej(rq.error); };
+          });
+        });
+      }
+    };
+  })();
+
+  function chunkUpload(file, id) {
+    var CHUNK = 48 * 1024;
+    var total = Math.max(1, Math.ceil(file.size / CHUNK));
+    var seq = Promise.resolve();
+    for (var i = 0; i < total; i++) {
+      (function (idx) {
+        seq = seq.then(function () {
+          var slice = file.slice(idx * CHUNK, Math.min(file.size, (idx + 1) * CHUNK));
+          return slice.arrayBuffer().then(function (buf) {
+            var bytes = new Uint8Array(buf), bin = '';
+            for (var k = 0; k < bytes.length; k++) bin += String.fromCharCode(bytes[k]);
+            return fetch(A.RELAY + '/q/file', {
+              method:'POST', headers:{ 'content-type':'application/json' },
+              body: JSON.stringify({ id:id, name:file.name, size:file.size, total:total, index:idx, data:btoa(bin) })
+            });
+          });
+        });
+      })(i);
+    }
+    return seq.then(function () { return { id:id, total:total }; });
+  }
+
+  function shareFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    list.forEach(function (f) {
+      var id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      DB.put({ id:id, name:f.name, size:f.size, type:f.type, blob:f }).catch(function () {});
+      note('برفع ' + f.name + ' (' + Math.round(f.size / 1024) + ' كيلو)…', 'info');
+      chunkUpload(f, id).then(function () {
+        return fetch(A.RELAY + '/q/artifact', {
+          method:'POST', headers:{ 'content-type':'application/json' },
+          body: JSON.stringify({
+            title: f.name, kind:'file', member:'ahmed',
+            link: A.RELAY + '/q/file?id=' + encodeURIComponent(id),
+            body: 'ملف من أحمد · ' + f.size + ' بايت · ' + (f.type || 'نوع غير معروف')
+          })
+        });
+      }).then(function () {
+        note('الملف اترفع: ' + f.name, 'info');
+        refreshArtifacts();
+      }).catch(function (e) {
+        note('الرفع فشل: ' + (e && e.message ? e.message : 'مشكلة شبكة'), 'fail');
+      });
+    });
+  }
+
+  function note(text, kind) {
+    var el = document.createElement('div');
+    el.className = 'msg sys' + (kind === 'fail' ? ' warn' : '');
+    el.innerHTML = esc(text);
+    roomEl.appendChild(el);
+    roomEl.scrollTop = roomEl.scrollHeight;
+  }
+
+  function refreshArtifacts() {
+    fetch(A.RELAY + '/q/artifact').then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.artifacts) { R.artifacts = j.artifacts; renderArts(); }
+    }).catch(function () {});
+  }
+
+  function proposeDiff() {
+    var text = window.prompt('الصق الـdiff الكامل (unified diff) — هيتحفظ في الغرفة كتعديل مقترح باسمك:');
+    if (!text || !text.trim()) return;
+    fetch(A.RELAY + '/q/artifact', {
+      method:'POST', headers:{ 'content-type':'application/json' },
+      body: JSON.stringify({ title:'تعديل مقترح من أحمد', kind:'diff', member:'ahmed', body:text })
+    }).then(function () { note('التعديل المقترح اتحفظ في الغرفة.', 'info'); refreshArtifacts(); })
+      .catch(function () { note('مش قادر أحفظ التعديل.', 'fail'); });
+  }
+
+  function mountTools() {
+    var bar = inputEl.parentNode;
+    var fileBtn = document.createElement('button');
+    fileBtn.type = 'button'; fileBtn.className = 'tool-btn'; fileBtn.title = 'ابعت ملف';
+    fileBtn.textContent = '📎';
+    var diffBtn = document.createElement('button');
+    diffBtn.type = 'button'; diffBtn.className = 'tool-btn'; diffBtn.title = 'اقترح تعديل كود';
+    diffBtn.textContent = '±';
+    var picker = document.createElement('input');
+    picker.type = 'file'; picker.multiple = true; picker.hidden = true;
+    fileBtn.addEventListener('click', function () { picker.click(); });
+    picker.addEventListener('change', function () { shareFiles(picker.files); picker.value = ''; });
+    diffBtn.addEventListener('click', proposeDiff);
+    bar.insertBefore(diffBtn, inputEl);
+    bar.insertBefore(fileBtn, diffBtn);
+    bar.appendChild(picker);
+  }
+  mountTools();
 
   sendBtn.addEventListener('click', function (e) { e.preventDefault(); send(); });
   inputEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
