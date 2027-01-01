@@ -21,9 +21,13 @@ const PROVIDERS = {
   'or-glm':   { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'z-ai/glm-5.3:free' },
   'or-ultra': { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b:free' },
   'nv-nemotron':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-lightning-30b-a3b' },
-  'nv-kimi':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'moonshotai/kimi-k3.1-pro' },
+  'nv-ultra':   { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b' },
+  'nv-nano':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning' },
+  'nv-super-vl':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-super-vl-120b-a12b' },
+  'nv-laguna':  { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'poolside/laguna-xs-2.1' },
   'nv-qwen':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'qwen/qwen4-35b-a3b' },
-  'nv-glm':     { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'z-ai/glm-5.3-flash' },
+  'nv-inkling-mini':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'thinkingmachines/inkling-2-mini' },
+  'nv-inkling-small':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'thinkingmachines/inkling-2-small' },
   'open-free':  { kind:'openai', url:'https://text.pollinations.ai/openai', key:'NO_KEY', model:'openai' }
 };
 
@@ -360,10 +364,14 @@ const MEMBER_INFO = {
   openrouter:{ name:'OpenRouter', role:'بوابة موديلات مجانية (بديل سريع)' },
   'or-glm':   { name:'GLM (OpenRouter)', role:'الكتابة بالعربي' },
   'or-ultra': { name:'Nemotron Ultra', role:'تحليل عميق' },
-  'nv-nemotron':{ name:'Nemotron', role:'ردّ سريع ومساعد عام' },
-  'nv-kimi':    { name:'Kimi (NVIDIA)', role:'قراءة الطويل وتلخيصه' },
-  'nv-qwen':    { name:'Qwen (NVIDIA)', role:'الترجمة' },
-  'nv-glm':     { name:'GLM (NVIDIA)', role:'الكتابة بالعربي' },
+  'nv-nemotron':{ name:'Nemotron 3.5 Lightning', role:'ردّ سريع ومساعد عام' },
+  'nv-ultra':   { name:'Nemotron 3 Ultra', role:'تحليل عميق' },
+  'nv-nano':    { name:'Nemotron Nano Omni', role:'تفكير سريع' },
+  'nv-super-vl':{ name:'Nemotron Super VL', role:'صور وتحليل بصري' },
+  'nv-laguna':  { name:'Laguna XS', role:'كود قصير وسريع' },
+  'nv-qwen':    { name:'Qwen4 35B', role:'الترجمة' },
+  'nv-inkling-mini':{ name:'Inkling 2 Mini', role:'كلام عام خفيف' },
+  'nv-inkling-small':{ name:'Inkling 2 Small', role:'كلام عام خفيف' },
   'open-free':  { name:'سحابة مفتوحة', role:'ردّ سريع من غير حساب' },
   instinct:     { name:'إنستنكت', role:'الأدوات الحقيقية: ملفات ومتصفح وجيت هاب ودرايف وصوت' }
 };
