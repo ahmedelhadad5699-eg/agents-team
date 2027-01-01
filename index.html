@@ -1,28 +1,116 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#080d18">
 <title>مشكاة — فريق نبراس</title>
-<style>html,body{margin:0;background:#0b1020;color:#8b98c4;font-family:Cairo,system-ui,sans-serif}
-#boot{display:flex;align-items:center;justify-content:center;height:100vh;font-size:14px}</style>
+<meta name="description" content="غرفة واحدة فيها وكلاء حقيقيين، كل واحد بيتكلم من موقعه بحساب أحمد.">
+<link rel="icon" href="./assets/logo-48.png" sizes="48x48" type="image/png">
+<link rel="icon" href="./assets/logo-192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/logo-180.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="مشكاة">
+<meta property="og:title" content="مشكاة — فريق نبراس">
+<meta property="og:description" content="٢٥ وكيل حقيقي و٨ غرف عمل في غرفة واحدة. كل وكيل بيتكلم من موقعه بحساب أحمد.">
+<meta property="og:image" content="https://ahmedelhadad5699-eg.github.io/mishkat/assets/brand-poster.jpg">
+<meta property="og:image:width" content="900">
+<meta property="og:image:height" content="900">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ahmedelhadad5699-eg.github.io/mishkat/assets/brand-poster.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+
 </head>
 <body>
-<div id="boot">بتحميل الغرفة…</div>
-<script>
-(function () {
-  var SRC = 'https://raw.githubusercontent.com/ahmedelhadad5699-eg/mishkat/9a2e4c5/index.html';
-  fetch(SRC, { cache: 'no-store' })
-    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
-    .then(function (html) {
-      document.open();
-      document.write(html);
-      document.close();
-    })
-    .catch(function (e) {
-      document.getElementById('boot').textContent = 'مش قادر أحمل الغرفة: ' + e.message;
-    });
-})();
-</script>
+<div id="splash" class="splash" aria-hidden="true"><img src="./assets/brand-poster.jpg" alt="" width="900" height="900"></div>
+<a class="skip-link" href="#room">تخطّي إلى المحتوى</a>
+<header class="top">
+  <div class="who">
+    <h1>مشكاة</h1>
+    <p>فريق نبراس — كل واحد هنا وكيل حقيقي، بيتكلم من موقعه بحسابك.</p>
+  </div>
+  <button id="teamBtn" class="pill" type="button" aria-expanded="false">
+    <span id="driverDot" class="dot"></span>
+    <span id="driverText">بستنى المتصفح</span>
+  </button>
+</header>
+
+<div class="nx-tag">منصة الذكاء الاصطناعي التعاونية المتقدمة</div>
+<div class="nx-stats" role="list" aria-label="أرقام المنصة">
+  <span role="listitem"><b>٢٥</b> وكيل</span>
+  <span role="listitem"><b>٨</b> غرف عمل</span>
+  <span role="listitem">ذكاء اصطناعي حقيقي</span>
+  <span role="listitem">عمل جماعي متكامل</span>
+  <span role="listitem">إنتاجية أعلى</span>
+</div>
+<nav id="tabs" class="tabs" aria-label="الغرف"></nav>
+
+<section id="roster" class="roster" aria-label="الفريق"></section>
+
+<div id="plan" class="plan" hidden aria-label="خطة الشغل"></div>
+
+<main id="room" class="room" aria-live="polite"></main>
+
+<div id="arts" class="arts" hidden aria-label="مخرجات"></div>
+
+<div id="hint" class="hint" hidden></div>
+
+<form id="composer" class="composer" autocomplete="off">
+  <textarea id="input" rows="1" placeholder="اكتب طلبك…" enterkeyhint="send"></textarea>
+  <button id="sendBtn" type="submit" class="send">ابعت</button>
+  <button id="stopBtn" type="button" class="stop" hidden>قف</button>
+</form>
+
+<section id="sheet" class="sheet" hidden aria-label="حالة الفريق">
+  <div class="sheet-inner">
+    <div class="sheet-head">
+      <h2>الفريق</h2>
+      <button id="closeSheet" class="x" type="button">×</button>
+    </div>
+    <p id="modeLine" class="mode-line"></p>
+    <ul id="memberList" class="member-list"></ul>
+    <div class="mem">
+      <h3>اللي الغرفة فاكره</h3>
+      <p class="fine">حاجات عن شغلك وقراراتك، بتتخزن على الريلاي وبتتبعت للوكيل مع كل طلب.</p>
+      <ul id="memList" class="mem-list"></ul>
+      <form id="memForm" class="mem-form">
+        <input id="memInput" type="text" placeholder="افتكر إن… (قناة، متجر، قرار)">
+        <button type="submit">ضيف</button>
+      </form>
+    </div>
+    <div class="sheet-foot">
+      <button id="notifyBtn" class="notify" type="button">شغّل إشعار الموبايل لما الرد يخلص</button>
+      <label class="switch">
+        <input type="checkbox" id="modeToggle">
+        <span>استخدم المفاتيح بدل المتصفح (اختياري)</span>
+      </label>
+      <p class="fine" id="modeHelp"></p>
+    </div>
+    <div class="about">
+      <img src="./assets/brand-poster-sm.jpg" alt="شعار مشكاة: مشكاة ذهبية مضيئة فوق كتاب مفتوح" width="640" height="640" loading="lazy" decoding="async">
+      <h3>مشكاة — فريق نبراس</h3>
+      <p>منصة الذكاء الاصطناعي التعاونية المتقدمة. ٢٥ وكيل حقيقي و٨ غرف عمل، كل وكيل بيرد من موقعه.</p>
+    </div>
+  </div>
+</section>
+
+<div id="artModal" class="art-modal" hidden>
+  <div class="art-inner">
+    <div class="art-head"><h2 id="artTitle">مخرج</h2><button id="artClose" class="x" type="button">×</button></div>
+    <pre id="artBody"></pre>
+    <div class="art-actions"><a id="artDownload" class="art-dl" download="artifact.md">نزّل الملف</a><a id="artDrive" class="art-dl ghost" href="#" target="_blank" rel="noopener" hidden>افتح في درايف</a></div>
+  </div>
+</div>
+
+<script src="./avatars.js"></script>
+<script src="./agents.js"></script>
+<script src="./room.js"></script>
+<script src="./app.js"></script>
 </body>
 </html>
