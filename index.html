@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>مشكاة — فريق نبراس</title>
+<style>html,body{margin:0;background:#0b1020;color:#8b98c4;font-family:Cairo,system-ui,sans-serif}
+#boot{display:flex;align-items:center;justify-content:center;height:100vh;font-size:14px}</style>
+</head>
+<body>
+<div id="boot">بتحميل الغرفة…</div>
+<script>
+(function () {
+  var SRC = 'https://raw.githubusercontent.com/ahmedelhadad5699-eg/mishkat/9a2e4c5/index.html';
+  fetch(SRC, { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function (html) {
+      document.open();
+      document.write(html);
+      document.close();
+    })
+    .catch(function (e) {
+      document.getElementById('boot').textContent = 'مش قادر أحمل الغرفة: ' + e.message;
+    });
+})();
+</script>
+</body>
+</html>
