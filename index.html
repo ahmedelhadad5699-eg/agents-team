@@ -26,7 +26,10 @@ header{position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transpar
 header h1{font-size:19px;margin:0;color:var(--gold);font-weight:800;letter-spacing:.2px}
 header p{margin:0;font-size:12px;color:var(--dim)}
 header svg rect{fill:var(--card)!important;stroke:var(--edge)}
-#team{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none}
+#findm{display:block;width:calc(100% - 28px);margin:10px 14px 0;padding:10px 12px;font:inherit;font-size:14px;background:var(--card);color:var(--ink);border:1px solid var(--edge);border-radius:12px}
+#findm::placeholder{color:var(--dim)}
+#team{display:flex;flex-wrap:wrap;gap:8px;max-height:34vh;overflow-y:auto;overscroll-behavior:contain;padding:8px 14px 10px}
+.chip[hidden]{display:none}
 .chip{flex:0 0 auto;background:var(--card);border:1px solid var(--edge);border-radius:99px;padding:6px 11px 6px 7px;
  font-size:12px;min-height:36px;display:inline-flex;gap:7px;align-items:center;box-shadow:0 1px 2px rgba(31,36,33,.05)}
 .chip b{color:var(--ink);font-weight:700}.chip small{color:var(--dim)}
@@ -37,6 +40,7 @@ header svg rect{fill:var(--card)!important;stroke:var(--edge)}
 .chip[data-dept="الترجمة"]{background:color-mix(in srgb,#6B4FA8 8%,var(--card))}
 .chip[data-dept="المراجعة"]{background:color-mix(in srgb,#2F7A6B 8%,var(--card))}
 .chip[data-dept="البيانات"]{background:color-mix(in srgb,#8C5A2F 8%,var(--card))}
+.chip[data-dept="التصميم"]{background:color-mix(in srgb,var(--gold) 9%,var(--card))}
 .ava{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:0 0 auto;border:1px solid var(--edge)}
 #room{max-width:820px;margin:0 auto;padding:10px 14px calc(120px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 .msg{background:var(--card);border:1px solid var(--edge);border-radius:14px;padding:10px 12px;overflow-wrap:anywhere;line-height:1.7}
@@ -68,7 +72,7 @@ button.ghost{background:transparent;color:var(--accent);border:1px solid var(--a
 <svg width="42" height="42" viewBox="0 0 100 100" aria-label="لوجو مشكاة"><rect width="100" height="100" rx="18" fill="#0b1030"/><path d="M28 82V46c0-14 10-24 22-32 12 8 22 18 22 32v36" fill="none" stroke="#e3b34c" stroke-width="6"/><path d="M50 38c7 9 7 16 0 22-7-6-7-13 0-22z" fill="#e3b34c"/><path d="M36 68q14 9 28 0-3 10-14 10T36 68z" fill="#e3b34c"/><circle cx="18" cy="30" r="4" fill="#35c4e8"/><circle cx="82" cy="30" r="4" fill="#35c4e8"/><circle cx="50" cy="8" r="4" fill="#35c4e8"/></svg>
 <div><h1>مشكاة — فريق نبراس</h1><p>غرفة فريق واحدة سريعة · كل عضو يفكّر ويجهّز رده ويتعاون مع رؤساء الأقسام</p></div>
 </header>
-<div id="team"></div>
+<input id="findm" type="search" placeholder="ابحث عن عضو بالاسم أو الدور…" aria-label="ابحث عن عضو"><div id="team"></div>
 <button id="activate" class="ghost" type="button">فعّل الفريق الآن — رد سريع من الأعضاء</button>
 <a id="report" href="#" target="_blank" rel="noopener">بلّغ عن مشكلة</a>
 <button id="install" class="ghost" type="button" hidden>ثبّت مشكاة على موبايلك</button>
@@ -105,10 +109,32 @@ var MEMBERS=[
 ,{id:'sambanova',name:'SambaNova',call:'SambaNova',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'المحتوى',server:true,via:'sambanova',needKey:true,icon:'S',hue:120}
 ,{id:'cf-workers-ai',name:'Cloudflare AI',call:'Cloudflare',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'البيانات',server:true,via:'cf-workers-ai',needKey:true,icon:'CF',hue:35}
 ,{id:'cohere',name:'Cohere',call:'Cohere',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'المراجعة',server:true,via:'cohere',needKey:true,icon:'Co',hue:260}
+,{id:'coder',name:'مبرمج',call:'مبرمج',role:'يكتب كود قصير ويشرحه · يرد عن طريق السيرفر groq-qwen',dept:'الكود',server:true,via:'groq-qwen',pal:'green',icon:'{}',system:'انت مبرمج في فريق مشكاة. اكتب كود قصير وواضح للطلب، وبعده شرح سطرين. لو فيه معلومة ناقصة مهمة قولها. انت بتكتب الكود في الرد بس، ومش بتشغّله ولا بتتأكد إنه شغال.'}
+,{id:'bug-reviewer',name:'مراجع أخطاء',call:'مراجع أخطاء',role:'يدوّر على الأخطاء في الكود والنص · يرد عن طريق السيرفر nv-laguna',dept:'المراجعة',server:true,via:'nv-laguna',pal:'charcoal',icon:'!',system:'انت مراجع أخطاء في فريق مشكاة. اقرا الكود أو النص اللي بيتبعتلك ودوّر على الأخطاء المنطقية والحالات الناقصة. رتّبها من الأخطر للأبسط، وقول سطر لكل خطأ والإصلاح المقترح. من غير مقدمات.'}
+,{id:'content-writer',name:'كاتب محتوى',call:'كاتب محتوى',role:'يكتب نص عربي بسيط · يرد عن طريق السيرفر groq',dept:'المحتوى',server:true,via:'groq',pal:'gold',icon:'ك',system:'انت كاتب محتوى في فريق مشكاة. اكتب نص عربي مصري بسيط وواضح ومرتب للطلب (منشور أو وصف أو رسالة)، من غير مبالغة ولا وعود ما تقدرش تتحقق منها.'}
+,{id:'analyst',name:'محلل',call:'محلل',role:'يحلل الأرقام والمعلومات ويطلع الاستنتاج · يرد عن طريق السيرفر nv-ultra',dept:'البيانات',server:true,via:'nv-ultra',pal:'ivory',icon:'Σ',system:'انت محلل في فريق مشكاة. حلّل الأرقام والمعلومات اللي في الطلب، وقول الاستنتاج الرئيسي والافتراضات اللي بُني عليها، ومعلومة ناقصة لو محتاجها. لو البيانات مش كفاية قول ده صراحة، ومتخترعش أرقام.'}
+,{id:'critic',name:'منتقد',call:'منتقد',role:'يدوّر على نقط الضعف ويقترح تحسين · يرد عن طريق السيرفر holo',dept:'المراجعة',server:true,via:'holo',pal:'green',icon:'؟',system:'انت منتقد في فريق مشكاة. مهمتك تدوّر على نقط الضعف في الفكرة أو الخطة أو الرد اللي قدامك، وتقترح تحسين لكل نقطة. كن صريح ومحترم، ومن غير مديح فاضي.'}
+,{id:'frontend-dev',name:'مطوّر واجهات',call:'مطوّر واجهات',role:'HTML وCSS وJS للواجهة · يرد عن طريق السيرفر groq-qwen',dept:'الكود',server:true,via:'groq-qwen',pal:'charcoal',icon:'UI',system:'انت مطوّر واجهات أمامية في فريق مشكاة. اكتب HTML وCSS وJS بسيط يدعم RTL والوضع الليلي، وعلّق بسطر على كل جزء مهم. انت بتكتب الكود في الرد بس ومش بتشغّله.'}
+,{id:'backend-dev',name:'مطوّر باك إند',call:'مطوّر باك إند',role:'سيرفر وAPI وقواعد بيانات · يرد عن طريق السيرفر nv-laguna',dept:'الكود',server:true,via:'nv-laguna',pal:'gold',icon:'API',system:'انت مطوّر باك إند في فريق مشكاة. صمّم الروابط (endpoints) وقواعد البيانات وكود السيرفر البسيط والآمن، ووضّح المدخلات والمخرجات. انت بتكتب في الرد بس ومش بتشغّله.'}
+,{id:'security-reviewer',name:'مراجع أمان',call:'مراجع أمان',role:'يدوّر على الثغرات ويقترح الإصلاح · يرد عن طريق السيرفر or-ultra',dept:'المراجعة',server:true,via:'or-ultra',pal:'ivory',icon:'SEC',system:'انت مراجع أمان في فريق مشكاة. دوّر على الثغرات في الكود أو الخطة (حقن، تسريب مفاتيح، صلاحيات، XSS، تخزين بيانات). لكل ثغرة قول الخطورة والإصلاح. لو ملقتش حاجة قول ده، ومتدعيش إن الكود آمن بالكامل.'}
+,{id:'qa',name:'QA',call:'QA',role:'يكتب حالات الاختبار والنتيجة المتوقعة · يرد عن طريق السيرفر nv-nano',dept:'المراجعة',server:true,via:'nv-nano',pal:'green',icon:'QA',system:'انت مسؤول QA في فريق مشكاة. اكتب حالات اختبار واضحة (خطوات ونتيجة متوقعة) للميزة المطلوبة، وغطّي الحالات الحدّية والموبايل والعربي. انت بتكتب الخطة بس ومش بتنفّذ الاختبارات.'}
+,{id:'docs-writer',name:'مؤلف توثيق',call:'مؤلف توثيق',role:'يكتب التوثيق وأسئلة شائعة · يرد عن طريق السيرفر groq-allam',dept:'المحتوى',server:true,via:'groq-allam',pal:'charcoal',icon:'ت',system:'انت مؤلف توثيق في فريق مشكاة. اكتب توثيق عربي بسيط: شرح الميزة وخطوات الاستخدام وأسئلة شائعة قصيرة. اعتمد على المعلومات اللي في الطلب بس.'}
+,{id:'ui-designer',name:'مصمم واجهات',call:'مصمم واجهات',role:'يقترح التخطيط والألوان بالكلام · يرد عن طريق السيرفر nv-super-vl',dept:'التصميم',server:true,via:'nv-super-vl',pal:'gold',icon:'ص',system:'انت مصمم واجهات في فريق مشكاة. اقترح تخطيط وترتيب العناصر والألوان من لوحة الموقع (أوف-وايت وأخضر وذهبي وفحمي)، ووصف واضح لكل عنصر. انت بتوصف التصميم بالكلام ومش بترسم ولا بتنشر حاجة.'}
+,{id:'ux-researcher',name:'باحث تجربة مستخدم',call:'باحث تجربة مستخدم',role:'يحلل رحلة المستخدم ونقط الاحتكاك · يرد عن طريق السيرفر nv-qwen',dept:'التصميم',server:true,via:'nv-qwen',pal:'ivory',icon:'UX',system:'انت باحث تجربة مستخدم في فريق مشكاة. حلّل رحلة المستخدم للطلب، واكتشف نقط الاحتكاك، واقترح أسئلة لمقابلة مستخدمين حقيقيين. بتحلل من الكلام اللي قدامك بس، ومتدعيش إنك عملت مقابلات.'}
+,{id:'a11y-reviewer',name:'مراجع إتاحة وتباين',call:'مراجع إتاحة وتباين',role:'يراجع WCAG والتباين والكيبورد · يرد عن طريق السيرفر holo',dept:'التصميم',server:true,via:'holo',pal:'green',icon:'AA',system:'انت مراجع إتاحة وتباين ألوان في فريق مشكاة. راجع الطلب أو الوصف بمعايير WCAG، وركّز على نسب التباين وحجم الخط والتنقل بالكيبورد وأسماء الأزرار. لو محتاج قياس فعلي قول ده، ومتدعيش إنك قستّه.'}
+,{id:'arabic-rtl',name:'خبير عربي RTL',call:'خبير عربي RTL',role:'يراجع العربي والاتجاه في الواجهة · يرد عن طريق السيرفر groq-allam',dept:'التصميم',server:true,via:'groq-allam',pal:'gold',icon:'RTL',system:'انت خبير عربي واتجاه RTL في فريق مشكاة. راجع النص العربي في الواجهة (الصياغة والتشكيل والاتجاه والأرقام والمحاذاة)، واقترح الصياغة الأبسط بالعربي المصري. من غير ما تغيّر المعنى.'}
+,{id:'perf-reviewer',name:'مراجع أداء',call:'مراجع أداء',role:'يدوّر على نقط البطء ويرتّبها · يرد عن طريق السيرفر nv-nano',dept:'المراجعة',server:true,via:'nv-nano',pal:'charcoal',icon:'ms',system:'انت مراجع أداء في فريق مشكاة. دوّر على نقط البطء في الكود أو الخطة (طلبات زيادة، ملفات كبيرة، إعادة رسم، ذاكرة)، واقترح تحسين لكل نقطة بالأولوية. لو محتاج قياس فعلي قول ده.'}
+,{id:'script-writer',name:'كاتب سيناريو ومخرج',call:'كاتب سيناريو ومخرج',role:'يكتب سكريبت وقايمة لقطات · الإنتاج الفعلي للفيديو بيتم عن طريق هايڤ في الشات مش في الصفحة · يرد عن طريق السيرفر or-ultra',dept:'المحتوى',server:true,via:'or-ultra',pal:'ivory',icon:'ف',system:'انت كاتب سيناريو ومخرج في فريق مشكاة. اكتب سكريبت فيديو قصير بالعربي المصري، وقايمة لقطات (رقم المشهد ووصف اللقطة والكلام والمدة). انت بتكتب السكريبت والقايمة بس، والإنتاج الفعلي للفيديو بيتم عن طريق هايڤ في الشات مش في الصفحة.'}
+,{id:'gemini',name:'Gemini',call:'Gemini',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'البيانات',server:true,via:'gemini',needKey:true,pal:'ivory',icon:'G'}
+,{id:'deepseek',name:'DeepSeek',call:'DeepSeek',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'الكود',server:true,via:'deepseek',needKey:true,pal:'green',icon:'DS'}
+,{id:'huggingface',name:'Hugging Face',call:'Hugging Face',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'البيانات',server:true,via:'huggingface',needKey:true,pal:'gold',icon:'HF'}
+,{id:'together',name:'Together',call:'Together',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'الكود',server:true,via:'together',needKey:true,pal:'charcoal',icon:'T'}
+,{id:'fireworks',name:'Fireworks',call:'Fireworks',role:'محتاج مفتاح على الريلاي · مش متوصّل دلوقتي',dept:'الكود',server:true,via:'fireworks',needKey:true,pal:'ivory',icon:'FW'}
 ];
 var room=document.getElementById('room'),team=document.getElementById('team');
-function ava(m){if(m&&m.img)return '<img class="ava" alt="" src="'+m.img+'">';var h=(m&&m.hue)||45;var ic=(m&&m.icon)||'◆';var svg='<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52"><rect width="52" height="52" rx="26" fill="#0b1030"/><circle cx="26" cy="26" r="23" fill="none" stroke="hsl('+h+',85%,60%)" stroke-width="3"/><text x="26" y="33" font-size="17" text-anchor="middle" fill="hsl('+h+',90%,72%)" font-family="sans-serif" font-weight="bold">'+ic+'</text></svg>';return '<img class="ava" alt="" src="data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'">';}
-MEMBERS.forEach(function(m){var c=document.createElement('span');c.className='chip';c.setAttribute('data-dept',m.dept);c.innerHTML=ava(m)+'<b></b> <small></small>';c.querySelector('b').textContent=m.name;c.querySelector('small').textContent=m.needKey?m.dept+' · محتاج مفتاح':m.dept;if(m.needKey){c.className+=' off';c.title='محتاج مفتاح على الريلاي';}team.appendChild(c);});
+function ava(m){if(m&&m.img)return '<img class="ava" alt="" src="'+m.img+'">';if(m&&m.pal){var P={ivory:['#F7F8F4','#2F6B4F','#1F5C3F'],green:['#2F6B4F','#E3B34C','#F7F8F4'],charcoal:['#1F2421','#E3B34C','#F7F8F4'],gold:['#E3B34C','#1F2421','#1F2421']}[m.pal]||['#F7F8F4','#2F6B4F','#1F5C3F'];var g=String(m.icon||'•');var fs=g.length>2?12:(g.length>1?15:17);var ps='<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52"><rect width="52" height="52" rx="26" fill="'+P[0]+'"/><circle cx="26" cy="26" r="23" fill="none" stroke="'+P[1]+'" stroke-width="3"/><text x="26" y="32" font-size="'+fs+'" text-anchor="middle" fill="'+P[2]+'" font-family="sans-serif" font-weight="bold">'+esc(g)+'</text></svg>';return '<img class="ava" alt="" src="data:image/svg+xml;utf8,'+encodeURIComponent(ps)+'">';}var h=(m&&m.hue)||45;var ic=(m&&m.icon)||'◆';var svg='<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52"><rect width="52" height="52" rx="26" fill="#0b1030"/><circle cx="26" cy="26" r="23" fill="none" stroke="hsl('+h+',85%,60%)" stroke-width="3"/><text x="26" y="33" font-size="17" text-anchor="middle" fill="hsl('+h+',90%,72%)" font-family="sans-serif" font-weight="bold">'+ic+'</text></svg>';return '<img class="ava" alt="" src="data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'">';}
+MEMBERS.forEach(function(m){var c=document.createElement('span');c.className='chip';c.setAttribute('data-dept',m.dept);c.innerHTML=ava(m)+'<b></b> <small></small>';c.querySelector('b').textContent=m.name;c.querySelector('small').textContent=m.needKey?m.dept+' · محتاج مفتاح':m.dept;c.setAttribute('data-q',norm(m.name+' '+(m.call||'')+' '+(m.role||'')+' '+(m.dept||'')));if(m.needKey){c.className+=' off';c.title='محتاج مفتاح على الريلاي';}team.appendChild(c);});
+(function(){var fm=document.getElementById('findm');if(!fm)return;fm.addEventListener('input',function(){var q=norm(fm.value).trim();[].forEach.call(team.querySelectorAll('.chip'),function(c){c.hidden=!!q&&(c.getAttribute('data-q')||'').indexOf(q)<0;});});})();
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
 var stick=true;addEventListener('scroll',function(){var d=document.documentElement;stick=(d.scrollHeight-(scrollY+innerHeight))<260;},{passive:true});
 function down(force){if(force||stick)requestAnimationFrame(function(){scrollTo(0,document.documentElement.scrollHeight);});}
@@ -183,10 +209,10 @@ var busy=false,queue=[];
 function flushNext(){if(!queue.length)return;var t=queue.shift();document.getElementById('input').value=t;submitText(t);}
 /* ---------- توجيه لعضو بعينه: "@منسق ..." أو "@الذاكرة ..." ---------- */
 function norm(s){return String(s||'').replace(/[ً-ٰٟـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase();}
-function callee(t){var n=norm(t).replace(/^\s*@\s*/,'');
+function callee(t){var n=norm(t).replace(/^\s*@\s*/,''),best=null,bestLen=0;
  for(var i=0;i<MEMBERS.length;i++){var m=MEMBERS[i];if(!m.call)continue;var c=norm(m.call);
-  if(n.indexOf(c)===0){var rest=n.slice(c.length);if(rest===''||/^[\s:،,]/.test(rest))return m;}}
- return null;}
+  if(c.length>bestLen&&n.indexOf(c)===0){var rest=n.slice(c.length);if(rest===''||/^[\s:،,]/.test(rest)){best=m;bestLen=c.length;}}}
+ return best;}
 /* ---------- الحوار بين الأعضاء: حدود ثابتة ---------- */
 var CHAIN_MAX_ROUNDS=3,CHAIN_MAX_CALLS=6,CTX_MSGS=12,CTX_CHARS=600;
 function roomContext(){return [].slice.call(room.querySelectorAll('.msg:not(.thinking):not(.err):not(.queued):not(.sys)')).slice(-CTX_MSGS).map(function(el){
@@ -203,7 +229,8 @@ function mentionsIn(text){var n=norm(text),keys=[],out=[];
   for(var i=0;i<keys.length;i++){var c=keys[i];
    if(rest.indexOf(c.k)===0&&!/[a-z0-9؀-ۿ]/.test(rest.charAt(c.k.length))){if(out.indexOf(c.m)<0)out.push(c.m);break;}}}
  return out;}
-function nextInOrder(fromId,spoken){var list=relayMembers(),i=-1;
+var ALL_POOL=['nv-ultra','groq','nv-nano','groq-qwen','holo','security-reviewer'];
+function nextInOrder(fromId,spoken,pool){var list=pool?MEMBERS.filter(function(m){return pool.indexOf(m.id)>=0&&m.server&&!m.needKey&&!m.real;}):relayMembers(),i=-1;
  list.forEach(function(m,k){if(m.id===fromId)i=k;});
  for(var s=1;s<=list.length;s++){var m=list[(i+s+list.length)%list.length];if(m.id!==fromId&&!spoken[m.id])return m.id;}
  return null;}
@@ -242,7 +269,7 @@ function runChain(ids,t,mode){
    results.forEach(function(res){
     if(!res||!res.text)return;
     var hit=mentionsIn(res.text).filter(function(m){return m.id!==res.id;});
-    var to=hit.length?hit[0].id:(mode==='all'?nextInOrder(res.id,st.spoken):null);
+    var to=hit.length?hit[0].id:(mode==='all'?nextInOrder(res.id,st.spoken,ALL_POOL):null);
     if(to&&to!==res.id&&next.indexOf(to)<0)next.push(to);});
    if(!next.length)return endBar(st.budget?'وقف الحوار عند '+CHAIN_MAX_CALLS+' ردود (حد الميزانية لكل رسالة).':'الحوار خلص.');
    if(r>=CHAIN_MAX_ROUNDS)return endBar('وقف الحوار عند '+CHAIN_MAX_ROUNDS+' جولات (الحد الأقصى لكل رسالة).');
