@@ -66,7 +66,14 @@ body{
 @keyframes in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .msg.me{align-self:flex-start;background:linear-gradient(180deg,#1b3a5c,#16304d);border:1px solid #24456b}
 .msg.agent{align-self:flex-end;background:var(--bg2);border:1px solid var(--line)}
-.msg .head{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;color:var(--dim)}
+.msg .head{display:flex;align-items:center;gap:8px;margin-bottom:4px;font-size:12px;color:var(--dim);flex-wrap:wrap;min-width:0}
+.msg .head .hcol{display:flex;flex-direction:column;min-width:0;flex:1 1 auto;gap:1px}
+.msg .head .hcol b{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.msg .head .hcol .who-role{white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+.msg .head .stepno,.msg .head .via,.msg .head>span:not(.hcol){flex:0 0 auto;white-space:nowrap}
+.me-chip{margin:6px 0 0;font-size:12px;color:var(--dim)}
+.me-chip b{color:var(--txt)}
+.me-chip .leave{background:transparent;border:1px solid var(--line);color:var(--dim);border-radius:999px;font:inherit;font-size:11px;padding:1px 8px;margin-inline-start:4px;cursor:pointer}
 .msg .head b{color:var(--txt);font-weight:600;font-size:12.5px}
 .msg .head .via{font-size:11px;color:var(--dim);direction:ltr}
 .msg.agent .body{color:#eef2ff}
@@ -994,7 +1001,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         self.startPolling(700);
         return j;
       }).catch(function (e) {
-        self.emit({ type:'note', warn:true, text:'الطلب مخرجش: ' + (e && e.message ? e.message : 'مشكلة في الشبكة'), meta:{ kind:'fail' } });
+        self.emit({ type:'note', warn:true, text:'الطلب مخرجش: ' + (e && e.message ? e.message : 'مشكلة في الشبكة'), meta:{ kind:'fail', retry:true } });
       });
     },
 
@@ -1009,7 +1016,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
         if (any) srv = [{ id:'s0', member:any, kind:'work', group:1 }];
       }
       if (!srv.length) {
-        self.emit({ type:'note', warn:true, text:'الطابور رفض الطلب (' + why + ') ومفيش عضو سيرفر متاح يرد دلوقتي.', meta:{ kind:'fail' } });
+        self.emit({ type:'note', warn:true, text:'الطابور رفض الطلب (' + why + ') ومفيش عضو سيرفر متاح يرد دلوقتي.', meta:{ kind:'fail', retry:true } });
         return Promise.resolve(null);
       }
       self.emit({ type:'note', text:'الطابور مش متاح (' + why + ') — بسأل مزوّدي السيرفر مباشرة.', meta:{ kind:'route' } });
@@ -1173,24 +1180,42 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
   var A = window.Agents, R = window.Room;
   var $ = function (s) { return document.querySelector(s); };
 
-  /* توكن مستخدم مدعو: ييجي في اللينك #u=... وبيتبعت مع كل طلب للريلاي */
+  /* توكن مستخدم مدعو: ييجي في اللينك #u=... — بنتحقق منه الأول، ومبنبعتهوش غير لو الحساب مسموح له بالغرفة */
+  var RELAY_BASE = A.RELAY;
   var USER_TOKEN = (function () {
     var m = location.hash.match(/u=([A-Za-z0-9\-]+)/);
     if (m) { try { localStorage.setItem('mt_user', m[1]); } catch (e) {} return m[1]; }
     try { return localStorage.getItem('mt_user') || ''; } catch (e) { return ''; }
   })();
-  if (USER_TOKEN && window.fetch) {
+  var ME = null;
+  function sendUserHeader(tok) {
+    if (!tok || !window.fetch) return;
     var _fetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
       var url = (typeof input === 'string') ? input : (input && input.url) || '';
       if (url.indexOf('workers.dev') >= 0) {
         init = init || {};
         var h = new Headers(init.headers || {});
-        h.set('x-user', USER_TOKEN);
+        h.set('x-user', tok);
         init.headers = h;
       }
       return _fetch(input, init);
     };
+  }
+  function leaveAccount() {
+    try { localStorage.removeItem('mt_user'); } catch (e) {}
+    location.href = location.pathname + location.search;
+  }
+  function paintIdentity(u) {
+    var who = document.querySelector('.who');
+    if (!who || !u) return;
+    var chip = document.createElement('p');
+    chip.className = 'me-chip';
+    chip.innerHTML = 'داخل كـ <b>' + String(u.name || '').replace(/[<>&]/g, '') + '</b> · ' +
+      (u.canSend ? 'يقدر يبعت' : 'قراءة فقط') +
+      ' <button type="button" class="leave">خروج</button>';
+    chip.querySelector('.leave').addEventListener('click', leaveAccount);
+    who.appendChild(chip);
   }
 
   /* غرف متعددة: نفس التطبيق، غرفة مستقلة على الريلاي لكل مجموعة */
@@ -1332,8 +1357,8 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     var via = el._via || '';
     var label = via === 'السيرفر' ? 'بيسأل السيرفر…' : 'بيكتب…';
     var extra = secs >= 90 ? ' · بياخد وقت أطول من المتوقع' : '';
-    el.innerHTML = '<div class="head">' + avatarFor(m) + '<b>' + esc(displayName(m)) + '</b>' +
-      '<span class="who-role">' + esc(m.role) + '</span>' +
+    el.innerHTML = '<div class="head">' + avatarFor(m) + '<span class="hcol"><b>' + esc(displayName(m)) + '</b>' +
+      '<span class="who-role">' + esc(m.role) + '</span></span>' +
       (via ? '<span class="via">' + esc(via) + '</span>' : '') + '</div>' +
       '<div class="body"><span class="pulse"></span> ' + label +
       ' <small>' + secs + 'ث' + extra + '</small></div>' +
@@ -1392,8 +1417,8 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       var meta = ev.meta || {};
       var st = stepOf(ev.job, ev.step);
       el.className = 'msg agent';
-      el.innerHTML = '<div class="head">' + avatarFor(m) + '<b>' + esc(displayName(m)) + '</b>' +
-        '<span class="who-role">' + esc(m.role) + '</span>' +
+      el.innerHTML = '<div class="head">' + avatarFor(m) + '<span class="hcol"><b>' + esc(displayName(m)) + '</b>' +
+        '<span class="who-role">' + esc(m.role) + '</span></span>' +
         (st ? '<span class="stepno">خطوة ' + num(st.index) + '/' + num(st.total) + '</span>' : '') +
         (meta.via ? '<span class="via">' + esc(meta.via) + '</span>' : '') +
         (meta.ms ? '<span>' + Math.round(meta.ms / 100) / 10 + 'ث</span>' : '') +
@@ -1402,7 +1427,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     } else if (ev.type === 'note') {
       if (ev.meta && ev.meta.kind === 'fail') { clearThinking(); clearQueued(); }
       el.className = 'msg sys' + (ev.warn || (ev.meta && ev.meta.kind === 'fail') ? ' warn' : '');
-      el.innerHTML = esc(ev.text) + '<div class="status"><button class="retry" type="button">إعادة إرسال</button></div>';
+      el.innerHTML = esc(ev.text) + ((ev.meta && ev.meta.retry) ? '<div class="status"><button class="retry" type="button">إعادة إرسال</button></div>' : '');
       var rb = el.querySelector('.retry');
       if (rb) rb.addEventListener('click', function () { if (lastSent) { R.send(lastSent); } });
     } else if (ev.type === 'done') {
@@ -1804,8 +1829,41 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(function () {});
   }
-  loadHealth();
-  R.startPolling(400);
+  /* الهوية: لو فيه توكن دعوة، بنتأكد منه ومن صلاحية الغرفة قبل أي طلب */
+  function bootIdentity(done) {
+    if (!USER_TOKEN) return done(false);
+    fetch(RELAY_BASE + '/q/whoami', { headers:{ 'x-user':USER_TOKEN } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var u = j && j.user;
+        if (!u) { try { localStorage.removeItem('mt_user'); } catch (e) {} USER_TOKEN = ''; return done(false); }
+        ME = u;
+        var rooms = u.rooms || [];
+        var ok = rooms.indexOf('all') >= 0 || rooms.indexOf(roomKey) >= 0;
+        if (!ok) {
+          var label = (ROOMS[roomKey] || {}).label || roomKey;
+          if (inputEl) { inputEl.disabled = true; inputEl.placeholder = 'الغرفة دي مش مسموحة للحساب الحالي'; }
+          if (sendBtn) sendBtn.disabled = true;
+          var box = document.createElement('div');
+          box.className = 'msg sys warn';
+          box.innerHTML = 'الحساب اللي فاتح دلوقتي: <b>' + String(u.name || '').replace(/[<>&]/g, '') + '</b> — مش مسموح له يدخل غرفة ' + label + '.<br>' +
+            'الغرف المسموحة: ' + (rooms.length ? rooms.join('، ') : 'مفيش') +
+            '<div class="status"><button class="retry" type="button">ادخل كزائر</button></div>';
+          box.querySelector('.retry').addEventListener('click', leaveAccount);
+          roomEl.appendChild(box);
+          return done(true);
+        }
+        sendUserHeader(USER_TOKEN);
+        paintIdentity(u);
+        done(false);
+      })
+      .catch(function () { done(false); });
+  }
+  bootIdentity(function (locked) {
+    if (locked) return;
+    loadHealth();
+    R.startPolling(400);
+  });
 })();
 
 </script>
