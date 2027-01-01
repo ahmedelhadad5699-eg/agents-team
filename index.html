@@ -788,6 +788,26 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
   var A = window.Agents, R = window.Room;
   var $ = function (s) { return document.querySelector(s); };
 
+  /* توكن مستخدم مدعو: ييجي في اللينك #u=... وبيتبعت مع كل طلب للريلاي */
+  var USER_TOKEN = (function () {
+    var m = location.hash.match(/u=([A-Za-z0-9\-]+)/);
+    if (m) { try { localStorage.setItem('mt_user', m[1]); } catch (e) {} return m[1]; }
+    try { return localStorage.getItem('mt_user') || ''; } catch (e) { return ''; }
+  })();
+  if (USER_TOKEN && window.fetch) {
+    var _fetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var url = (typeof input === 'string') ? input : (input && input.url) || '';
+      if (url.indexOf('workers.dev') >= 0) {
+        init = init || {};
+        var h = new Headers(init.headers || {});
+        h.set('x-user', USER_TOKEN);
+        init.headers = h;
+      }
+      return _fetch(input, init);
+    };
+  }
+
   /* غرف متعددة: نفس التطبيق، غرفة مستقلة على الريلاي لكل مجموعة */
   /* غرف متعددة: نفس التطبيق، غرفة مستقلة على الريلاي لكل مجموعة */
   var ROOM_LIST = [
