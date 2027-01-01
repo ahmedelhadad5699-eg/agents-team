@@ -18,7 +18,7 @@ const PROVIDERS = {
   qwen:     { kind:'openai', url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions', key:'DASHSCOPE_KEY', model:'qwen-plus' },
   gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' },
   openrouter:{ kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3.5-lightning:free' },
-  'or-glm':   { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'z-ai/glm-5.3:free' , tmo:45000, mt:1400 },
+  'or-glm':   { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'~z-ai/glm-latest:free' , tmo:45000, mt:1400 },
   'or-ultra': { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b:free' , tmo:45000 },
   'nv-nemotron':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-lightning-30b-a3b' , tmo:45000 },
   'nv-ultra':   { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b' , tmo:55000 },
@@ -642,8 +642,10 @@ export default {
       const key = await keyFor(env, stub0, body.provider);
       if (!key) return fail('no_key', 'مفيش مفتاح لـ ' + body.provider + ' على الريلاي', 503, origin, { provider:body.provider });
       const started = Date.now();
+      if (body.model) body.model = String(body.model).slice(0, 120);
+      const pp = body.model ? Object.assign({}, p, { model: body.model }) : p;
       try {
-        const out = p.kind === 'gemini' ? await callGemini(p, key, body) : await callOpenAI(p, key, body);
+        const out = pp.kind === 'gemini' ? await callGemini(pp, key, body) : await callOpenAI(pp, key, body);
         if (out.text) return json({ text:out.text, provider:body.provider, model:out.model, usage:out.usage, ms:Date.now() - started }, 200, origin);
         const code = out.status === 401 || out.status === 403 ? 'invalid_key'
           : out.status === 402 ? 'no_balance'
