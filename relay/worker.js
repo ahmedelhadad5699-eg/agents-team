@@ -676,7 +676,7 @@ async function mk(){
   const body={name:document.getElementById('name').value.trim()||'ضيف',role:document.getElementById('role').value,rooms:rooms.length?rooms:['all'],canSend:document.getElementById('role').value==='editor'};
   const r=await fetch('/q/invite',{method:'POST',headers:{'content-type':'application/json','x-driver':tok},body:JSON.stringify(body)});
   const j=await r.json();
-  document.getElementById('out1').textContent=r.ok?('كود الدعوة: '+j.invite.code+'\nالغرف: '+j.invite.rooms.join(', ')+'\n'+(j.invite.canSend?'يقدر يبعت':'قراءة فقط')):('مرفوض: '+(j.error&&j.error.message||r.status));
+  document.getElementById('out1').textContent=r.ok?('كود الدعوة: '+j.invite.code+'\\nالغرف: '+j.invite.rooms.join(', ')+'\\n'+(j.invite.canSend?'يقدر يبعت':'قراءة فقط')):('مرفوض: '+(j.error&&j.error.message||r.status));
 }
 async function join(){
   const code=document.getElementById('code').value.trim();
@@ -684,7 +684,7 @@ async function join(){
   const j=await r.json();
   if(!r.ok){document.getElementById('out2').textContent='مرفوض: '+(j.error&&j.error.message||r.status);return;}
   const link='https://ahmedelhadad5699-eg.github.io/mishkat/#u='+j.token;
-  document.getElementById('out2').textContent='دخلت باسم: '+j.name+'\nالغرف: '+j.rooms.join(', ')+'\nاللينك بتاعك:\n'+link;
+  document.getElementById('out2').textContent='دخلت باسم: '+j.name+'\\nالغرف: '+j.rooms.join(', ')+'\\nاللينك بتاعك:\\n'+link;
 }
 </script></html>`;
       return new Response(html, { status:200, headers:{ 'content-type':'text/html; charset=utf-8', 'cache-control':'no-store' } });
