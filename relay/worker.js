@@ -249,6 +249,29 @@ export class Room {
       return json({ ok:true, removed:before - this.db.memory.length });
     }
 
+    if (p === '/file') {
+      if (req.method === 'POST') {
+        const body = await req.json().catch(() => ({}));
+        const id = String(body.id || '').slice(0, 60);
+        if (!id) return json({ error:{ code:'bad_id' } }, 400);
+        if (!this.db.files) this.db.files = {};
+        const f = this.db.files[id] || { id:id, name:'', size:0, total:0, parts:{}, ts:now };
+        if (body.name) f.name = String(body.name).slice(0, 140);
+        if (body.size) f.size = Number(body.size) || 0;
+        if (body.total) f.total = Number(body.total) || 0;
+        if (typeof body.index === 'number' && typeof body.data === 'string') f.parts[String(body.index)] = body.data;
+        this.db.files[id] = f;
+        await this.save();
+        return json({ ok:true, id:id, got:Object.keys(f.parts).length, total:f.total });
+      }
+      const id = url.searchParams.get('id');
+      const f = (this.db.files || {})[id];
+      if (!f) return json({ error:{ code:'not_found' } }, 404);
+      let out = '';
+      for (let i = 0; i < (f.total || 0); i++) out += (f.parts[String(i)] || '');
+      return json({ id:f.id, name:f.name, size:f.size, total:f.total, data:out });
+    }
+
     if (p === '/artifact') {
       if (req.method === 'POST') {
         const body = await req.json().catch(() => ({}));
