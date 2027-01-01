@@ -1652,7 +1652,8 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     var head = plan.steps && plan.steps[0] ? plan.steps[0].member : null;
     try {
       /* عضو بمفتاح: /chat مباشرة — من غير طابور ومن غير انتظار درايفر */
-      p = (head && R.isServer(head)) ? R.runDirect(text, plan, 'عضو بمفتاح') : R.send(text, plan);
+      var hasKeyed = (plan.steps || []).some(function (st) { return st && R.isServer(st.member); });
+      p = hasKeyed ? R.runDirect(text, plan, 'عضو بمفتاح') : R.send(text, plan);
     } catch (err) {
       finish();
       var en = document.createElement('div');
