@@ -436,6 +436,18 @@ html.light .sheet-inner{background:#FFFFFF;border-color:#D6DEEC}
 html.light .done-line{color:#5B6B84;border-color:#D8DFEC}
 html.light .skip-link{background:#9A7430;color:#FFFFFF}
 
+/* ---------- هوية الملصق: شعار نصي + شارات ---------- */
+.nx-tag{width:100%;padding:0 clamp(12px,3vw,28px) 9px;color:var(--nx-gold-2);font-size:11.5px;font-weight:700;letter-spacing:.2px}
+.nx-stats{width:100%;display:flex;gap:7px;overflow-x:auto;padding:0 clamp(12px,3vw,28px) 10px;scrollbar-width:none}
+.nx-stats::-webkit-scrollbar{display:none}
+.nx-stats span{flex:0 0 auto;min-height:34px;display:inline-flex;align-items:center;gap:5px;
+  padding:6px 11px;border-radius:11px;background:rgba(217,184,115,.09);border:1px solid rgba(217,184,115,.34);
+  color:#e8dcc0;font-size:11.5px;white-space:nowrap}
+.nx-stats b{color:var(--nx-gold-2);font-size:13px;font-weight:800}
+html.light .nx-tag{color:#7E5C21}
+html.light .nx-stats span{background:#FBF6EA;border-color:#E3D2AC;color:#3A2E17}
+html.light .nx-stats b{color:#7E5C21}
+
 </style>
 </head>
 <body>
@@ -451,6 +463,14 @@ html.light .skip-link{background:#9A7430;color:#FFFFFF}
   </button>
 </header>
 
+<div class="nx-tag">منصة الذكاء الاصطناعي التعاونية المتقدمة</div>
+<div class="nx-stats" role="list" aria-label="أرقام المنصة">
+  <span role="listitem"><b>٢٥</b> وكيل</span>
+  <span role="listitem"><b>٨</b> غرف عمل</span>
+  <span role="listitem">ذكاء اصطناعي حقيقي</span>
+  <span role="listitem">عمل جماعي متكامل</span>
+  <span role="listitem">إنتاجية أعلى</span>
+</div>
 <nav id="tabs" class="tabs" aria-label="الغرف"></nav>
 
 <section id="roster" class="roster" aria-label="الفريق"></section>
