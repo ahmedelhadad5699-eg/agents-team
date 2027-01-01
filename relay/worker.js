@@ -602,7 +602,8 @@ export default {
       try { body = await req.json(); } catch (e) { return fail('bad_json', 'الجسم مش JSON', 400, origin); }
       const p = PROVIDERS[body.provider];
       if (!p) return fail('unknown_provider', 'مفيش مزوّد بالاسم ده: ' + body.provider, 400, origin);
-      const key = env && env[p.key];
+      const stub0 = env.ROOM.get(env.ROOM.idFromName('team'));
+      const key = await keyFor(env, stub0, body.provider);
       if (!key) return fail('no_key', 'مفيش مفتاح لـ ' + body.provider + ' على الريلاي', 503, origin, { provider:body.provider });
       const started = Date.now();
       try {
