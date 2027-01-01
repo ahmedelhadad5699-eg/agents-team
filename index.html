@@ -719,7 +719,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     summarize: ['kimi','gemini','nv-super-vl','claude','chatgpt','glm','deepseek'],
     plan:      ['gemini','nv-ultra','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
     execute:   ['instinct','coze','manus','chatgpt','gemini'],
-    general:   ['nv-nemotron','chatgpt','meta','gemini','glm','deepseek','kimi','claude','qwen','open-free']
+    general:   ['nv-nemotron','chatgpt','meta','gemini','glm','deepseek','kimi','claude','qwen']
   };
 
   var CUES = {
@@ -1013,14 +1013,9 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       var srv = steps.filter(function (st) { return st && self.isServer(st.member); });
       var web = steps.filter(function (st) { return st && !self.isServer(st.member); });
       if (!srv.length) {
-        var any = Object.keys(self.serverOk || {}).filter(function (k) { return self.serverOk[k]; })[0];
-        if (any) srv = [{ id:'s0', member:any, kind:'work', group:1 }];
-      }
-      if (!srv.length) {
-        self.emit({ type:'note', warn:true, text:'الطابور رفض الطلب (' + why + ') ومفيش عضو سيرفر متاح يرد دلوقتي.', meta:{ kind:'fail', retry:true } });
+        self.emit({ type:'note', warn:true, text:'مفيش عضو بمفتاح في الخطة دي (' + why + ') — الأعضاء على المتصفح محتاجين دورة الدرايفر.', meta:{ kind:'fail' } });
         return Promise.resolve(null);
       }
-      self.emit({ type:'note', text:'الطابور مش متاح (' + why + ') — بسأل مزوّدي السيرفر مباشرة.', meta:{ kind:'route' } });
       web.forEach(function (st) {
         self.emit({ type:'note', text:'(' + ((A.memberById(st.member) || {}).name || st.member) + ' على المتصفح — محتاج دورة الدرايفر، فمش هيجاوب في الطلب ده.)', meta:{ kind:'info' } });
       });
@@ -1590,7 +1585,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     code:['groq','nv-qwen','or-glm','nv-ultra','groq-qwen'],
     write:['groq','or-glm','groq-allam','nv-ultra','meta'],
     translate:['groq','groq-allam','groq-qwen','nv-ultra'],
-    general:['groq','nv-ultra','or-ultra','meta','groq-qwen','open-free','holo','openrouter']
+    general:['groq','nv-ultra','or-ultra','meta','groq-qwen','holo','openrouter']
   };
   function fastServerFor(plan) {
     var list = FAST_ORDER[plan && plan.capability] || FAST_ORDER.general;
@@ -1654,7 +1649,11 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       scrollDown();
     }
     var p = null;
-    try { p = R.send(text, plan); } catch (err) {
+    var head = plan.steps && plan.steps[0] ? plan.steps[0].member : null;
+    try {
+      /* عضو بمفتاح: /chat مباشرة — من غير طابور ومن غير انتظار درايفر */
+      p = (head && R.isServer(head)) ? R.runDirect(text, plan, 'عضو بمفتاح') : R.send(text, plan);
+    } catch (err) {
       finish();
       var en = document.createElement('div');
       en.className = 'msg sys warn';
