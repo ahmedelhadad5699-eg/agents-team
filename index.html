@@ -193,10 +193,7 @@ body{
   </button>
 </header>
 
-<nav class="tabs" aria-label="الغرف">
-  <a class="tab" id="tabAll" href="./">الغرفة العامة</a>
-  <a class="tab" id="tabHeads" href="./?heads=1">الرؤساء</a>
-</nav>
+<nav id="tabs" class="tabs" aria-label="الغرف"></nav>
 
 <section id="roster" class="roster" aria-label="الفريق"></section>
 
@@ -767,20 +764,41 @@ body{
   var A = window.Agents, R = window.Room;
   var $ = function (s) { return document.querySelector(s); };
 
-  /* غرفة الرؤساء: نفس التطبيق، غرفة تانية على الريلاي، وفيها الرؤساء بس */
-  var HEADS = ['nv-ultra','deepseek','groq-allam','nv-super-vl','or-ultra','glm'];
-  var headsMode = /(?:\?|&)heads=1(?:&|$)/.test(location.search);
-  document.addEventListener('DOMContentLoaded', function () {
-    var t = document.getElementById(headsMode ? 'tabHeads' : 'tabAll');
-    if (t) t.setAttribute('aria-current', 'page');
-  });
-  if (headsMode && typeof A !== 'undefined') {
-    A.HEADS_ONLY = HEADS.slice();
-    A.RELAY = A.RELAY + '/h';
-    var keep = A.MEMBERS.filter(function (m) { return HEADS.indexOf(m.id) >= 0; });
+  /* غرف متعددة: نفس التطبيق، غرفة مستقلة على الريلاي لكل مجموعة */
+  var ROOMS = {
+    all:       { label:'الكل',           prefix:'',        ids:null },
+    code:      { label:'الكود',          prefix:'/code',   ids:['deepseek','groq-qwen'] },
+    translate: { label:'الترجمة',        prefix:'/translate', ids:['groq-allam'] },
+    data:      { label:'البيانات',       prefix:'/data',   ids:['nv-super-vl'] },
+    content:   { label:'المحتوى',        prefix:'/content',ids:['or-ultra'] },
+    review:    { label:'المراجعة',       prefix:'/review', ids:['glm','nv-qwen'] },
+    ceo:       { label:'الرئيس التنفيذي', prefix:'/ceo',    ids:['nv-ultra'] },
+    heads:     { label:'الرؤساء',        prefix:'/h',      ids:['nv-ultra','deepseek','groq-allam','nv-super-vl','or-ultra','glm'] }
+  };
+  var roomKey = (function () {
+    var m = location.search.match(/[?&]room=([a-z]+)/);
+    var k = m ? m[1] : 'all';
+    return ROOMS[k] ? k : 'all';
+  })();
+  var headsMode = roomKey !== 'all';
+    if (headsMode && typeof A !== 'undefined') {
+    var R0 = ROOMS[roomKey];
+    A.HEADS_ONLY = (R0.ids || []).slice();
+    A.RELAY = A.RELAY + R0.prefix;
+    var keep = A.MEMBERS.filter(function (m) { return R0.ids.indexOf(m.id) >= 0; });
     A.MEMBERS.length = 0;
     Array.prototype.push.apply(A.MEMBERS, keep);
   }
+  (function renderTabs() {
+    var nav = document.getElementById('tabs');
+    if (!nav) return;
+    nav.innerHTML = Object.keys(ROOMS).map(function (k) {
+      var r = ROOMS[k];
+      var href = k === 'all' ? './' : ('./?room=' + k);
+      var cur = (k === roomKey) ? ' aria-current="page"' : '';
+      return '<a class="tab" href="' + href + '"' + cur + '>' + r.label + '</a>';
+    }).join('');
+  })();
   var roomEl = $('#room'), rosterEl = $('#roster'), inputEl = $('#input'), sendBtn = $('#sendBtn');
   var stopBtn = $('#stopBtn'), hintEl = $('#hint'), sheet = $('#sheet'), memberList = $('#memberList');
   var driverDot = $('#driverDot'), driverText = $('#driverText'), modeLine = $('#modeLine');
