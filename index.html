@@ -159,6 +159,11 @@ var stick=true;addEventListener('scroll',function(){var d=document.documentEleme
 function down(force){if(force||stick)requestAnimationFrame(function(){scrollTo(0,document.documentElement.scrollHeight);});}
 function add(m,text,cls,via){var el=document.createElement('div');el.className='msg '+(cls||'');
  el.innerHTML='<div class="head">'+(m?ava(m):'')+'<b>'+esc(m?m.name:'الفريق')+'</b><span class="role">'+esc(m?m.role+' · '+m.dept:'')+'</span>'+(via?'<span class="via">'+esc(via)+'</span>':'')+'</div><div>'+esc(text)+'</div>';
+ var fb=String(text||'').match(/https:\/\/(?:www\.)?facebook\.com\/(?:reel|watch|videos)\/[^\s]+/);
+ if(fb){var wrap=document.createElement('div');wrap.style.cssText='margin-top:10px;max-width:360px;aspect-ratio:9/16;background:#000;border-radius:14px;overflow:hidden;border:1px solid rgba(227,179,76,.55)';
+  var fr=document.createElement('iframe');fr.src='https://www.facebook.com/plugins/video.php?href='+encodeURIComponent(fb[0])+'&show_text=false&width=360';fr.style.cssText='width:100%;height:100%;border:0';fr.setAttribute('allowfullscreen','');fr.setAttribute('allow','autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share');fr.setAttribute('loading','lazy');fr.title='فيديو فيسبوك الأصلي';
+  wrap.appendChild(fr);el.appendChild(wrap);
+  var cap=document.createElement('div');cap.style.cssText='margin-top:6px;font-size:12px;opacity:.8';cap.innerHTML='الفيديو الأصلي من صاحبه على فيسبوك — <a href="'+esc(fb[0])+'" target="_blank" rel="noopener" style="color:#E3B34C">افتحه في فيسبوك</a>';el.appendChild(cap);}
  room.appendChild(el);down(cls==='me');return el;}
 function byId(id){return MEMBERS.filter(function(m){return m.id===id;})[0];}
 function ask(id,task){var m=byId(id);
