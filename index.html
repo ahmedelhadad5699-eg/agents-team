@@ -286,6 +286,40 @@ html,body{overflow-x:clip}
 /* تنبيه ما قبل الإرسال */
 .msg.sys.preflight{opacity:.85;font-size:12.5px;border-style:dashed}
 
+/* ---------- الدور على الموبايل في سطر أصغر ---------- */
+@media (max-width:520px){
+  .chip small{display:block;font-size:10.5px;opacity:.62;max-width:100%;margin-top:1px}
+  .chip{flex-direction:row;flex-wrap:wrap;align-items:center;row-gap:0}
+}
+
+/* ---------- وضع نهاري ---------- */
+html.light{
+  --bg:#F4F6FB; --bg2:#FFFFFF; --line:#D9E0F0; --txt:#131A2B; --dim:#5A6786;
+  --teal:#0F8F86; --ok:#1F8A4C; --warn:#9A6B1F; --danger:#B4402F;
+}
+html.light body{background:#F4F6FB;color:var(--txt)}
+html.light .tabs{background:#FFFFFF;border-bottom-color:#D9E0F0}
+html.light .tab{background:#EEF2FA;border-color:#D9E0F0;color:#2C3852}
+html.light .tab[aria-current="page"]{background:var(--teal);border-color:var(--teal);color:#FFFFFF}
+html.light .tab .tn{background:#E2E8F5;color:#2C3852}
+html.light .tab[aria-current="page"] .tn{background:rgba(255,255,255,.28);color:#FFFFFF}
+html.light .tgroup{color:#6B7896}
+html.light .chip{background:#FFFFFF;border-color:#D9E0F0;color:#131A2B}
+html.light .roster .grp{color:#6B7896;border-color:#D9E0F0}
+html.light .msg.agent{background:#FFFFFF;border:1px solid #D9E0F0}
+html.light .msg.me{background:#E4F5F2;border:1px solid #BFE3DE}
+html.light .msg .head{color:#5A6786}
+html.light .msg .status{color:#5A6786}
+html.light .msg.sys{background:#F0F3FA;border:1px solid #D9E0F0;color:#2C3852}
+html.light .msg.sys.warn{background:#FDF3E6;border-color:#EBD3A8;color:#7A4E10}
+html.light .composer{background:#FFFFFF;border-top-color:#D9E0F0}
+html.light textarea#input{background:#F6F8FD;border-color:#D9E0F0;color:#131A2B}
+html.light .pill,html.light .tool-btn{background:#FFFFFF;border-color:#D9E0F0;color:#131A2B}
+html.light .done-line{color:#5A6786;border-color:#D9E0F0}
+html.light .art-chip{background:#EAF0FB;border-color:#CBD8EF;color:#20304F}
+html.light .sheet,html.light .art-modal{background:rgba(16,22,38,.45)}
+html.light .sheet .sheet-body,html.light .art-body{background:#FFFFFF;color:#131A2B}
+
 </style>
 </head>
 <body>
@@ -1012,6 +1046,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
                     '<span class="tsep" aria-hidden="true"></span>' +
                     '<span class="tgroup">الأقسام</span>' + dept.map(tab).join('');
   })();
+  try { if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) document.documentElement.classList.add('light'); } catch (e) {}
   var roomEl = $('#room'), rosterEl = $('#roster'), inputEl = $('#input'), sendBtn = $('#sendBtn');
   var stopBtn = $('#stopBtn'), hintEl = $('#hint'), sheet = $('#sheet'), memberList = $('#memberList');
   var driverDot = $('#driverDot'), driverText = $('#driverText'), modeLine = $('#modeLine');
