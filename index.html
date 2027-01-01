@@ -711,15 +711,58 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       return fetch(A.RELAY + '/q/send', {
         method:'POST', headers:{'content-type':'application/json'},
         body: JSON.stringify({ text:text, plan:plan })
-      }).then(function (r) { return r.json(); }).then(function (j) {
-        if (!j || !j.job) throw new Error((j && j.error && j.error.message) || 'الطابور مش راضي يستقبل');
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { ok:r.ok, status:r.status, j:j }; });
+      }).then(function (res) {
+        var j = res.j;
+        if (!res.ok || !j || !j.job) {
+          /* الطابور رفض الطلب (توكن الدرايفر مطلوب) — منسيبش المستخدم معلّق:
+             بنسأل مزوّدي السيرفر مباشرة، وده أسرع طريق متاح. */
+          return self.runDirect(text, plan, (j && j.error && j.error.message) || ('HTTP ' + res.status));
+        }
         self.job = j.job;
         if (typeof j.seq === 'number' && j.seq > self.seq) self.bump(j.seq - 1);
-        self.startPolling(1200);
+        self.startPolling(700);
         return j;
       }).catch(function (e) {
         self.emit({ type:'note', warn:true, text:'الطلب مخرجش: ' + (e && e.message ? e.message : 'مشكلة في الشبكة'), meta:{ kind:'fail' } });
       });
+    },
+
+    /* رد مباشر من مزوّدي السيرفر — نفس الطلب، من غير طابور */
+    runDirect: function (text, plan, why) {
+      var self = this;
+      var steps = (plan && plan.steps) || [];
+      var srv = steps.filter(function (st) { return st && self.isServer(st.member); });
+      var web = steps.filter(function (st) { return st && !self.isServer(st.member); });
+      if (!srv.length) {
+        self.emit({ type:'note', warn:true, text:'الطابور رفض الطلب (' + why + ') ومفيش عضو سيرفر متاح يرد دلوقتي.', meta:{ kind:'fail' } });
+        return Promise.resolve(null);
+      }
+      self.emit({ type:'note', text:'الطابور مش متاح (' + why + ') — بسأل مزوّدي السيرفر مباشرة.', meta:{ kind:'route' } });
+      web.forEach(function (st) {
+        self.emit({ type:'note', text:'(' + ((A.memberById(st.member) || {}).name || st.member) + ' على المتصفح — محتاج دورة الدرايفر، فمش هيجاوب في الطلب ده.)', meta:{ kind:'info' } });
+      });
+      var mem = self.memory || [];
+      var jobs = srv.map(function (st) {
+        var t0 = Date.now();
+        self.emit({ type:'thinking', member:st.member, meta:{ via:'السيرفر' } });
+        var mm = (A.memberById ? A.memberById(st.member) : null) || { name:st.member, role:'' };
+        var sys = (A.systemFor ? A.systemFor(mm, 'direct') : '') || '';
+        return fetch(A.RELAY + '/chat', {
+          method:'POST', headers:{'content-type':'application/json'},
+          body: JSON.stringify({ provider:st.member, system:sys, messages:[{ role:'user', content:text }] })
+        }).then(function (r) { return r.json().then(function (j) { return { ok:r.ok, j:j }; }); }).then(function (res) {
+          if (res.ok && res.j && res.j.text) {
+            self.emit({ type:'agent', member:st.member, text:res.j.text, meta:{ via:'السيرفر', ms:Date.now() - t0 } });
+          } else {
+            self.emit({ type:'note', warn:true, text:((A.memberById(st.member) || {}).name || st.member) + ': ' + ((res.j && res.j.error && res.j.error.message) || 'مردش'), meta:{ kind:'fail' } });
+          }
+        }).catch(function (e) {
+          self.emit({ type:'note', warn:true, text:((A.memberById(st.member) || {}).name || st.member) + ': ' + (e && e.message ? e.message : 'شبكة'), meta:{ kind:'fail' } });
+        });
+      });
+      return Promise.all(jobs).then(function () { self.emit({ type:'done', text:'خلص.' }); return null; });
     },
 
     bump: function (n) { this.seq = Math.max(this.seq, n); },
