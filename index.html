@@ -258,6 +258,8 @@ body{
       caps:{ execute:5, plan:3, general:2 } },
     { id:'manus',    name:'Manus',    site:'manus.im',          role:'مهام طويلة على الويب',
       caps:{ execute:5, research:3, plan:3 } },
+    { id:'meta',     name:'Meta AI',  site:'meta.ai',          role:'مساعد عام وصور',
+      caps:{ general:5, write:4, research:4, plan:4, summarize:4, code:3, translate:3 } },
     /* دول فوريين: بيتكلموا من السيرفر بمفتاح على الريلاي، من غير متصفح */
     { id:'nv-nemotron', name:'Nemotron 3.5 Lightning', site:'integrate.api.nvidia.com', role:'ردّ سريع ومساعد عام', group:'NVIDIA',
       caps:{ general:5, code:4, plan:4, summarize:4, write:3, research:3, translate:2 } },
@@ -302,6 +304,7 @@ body{
     claude:'verify',  /* داخل، بس الردود موقوفة لحد توثيق الهوية */
     coze:'unknown',   /* الصفحة مش بتحمّل من هنا */
     manus:'out',      /* محتاج تسجيل دخول */
+    meta:'in',        /* داخل بحساب المشروع (alaqadelrateb.eg) ورد فعلًا */
     'nv-nemotron':'key', 'nv-ultra':'key', 'nv-nano':'key', 'nv-super-vl':'key', 'nv-qwen':'key', 'nv-laguna':'key', 'nv-inkling-mini':'key', 'nv-inkling-small':'key',
     'groq-qwen':'key', 'groq-allam':'key', 'or-glm':'key', 'or-ultra':'key',
     'open-free':'in',
@@ -319,6 +322,7 @@ body{
     claude:['claude','كلود'],
     coze:['coze','كوز'],
     manus:['manus','مانوس'],
+    meta:['meta ai','meta','ميتا','موسي','muse'],
     instinct:['انستنكت','إنستنكت','instinct','انستنكت انت','انت كمان']
   };
 
@@ -352,7 +356,7 @@ body{
     summarize: ['kimi','gemini','nv-super-vl','claude','chatgpt','glm','deepseek'],
     plan:      ['gemini','nv-ultra','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
     execute:   ['instinct','coze','manus','chatgpt','gemini'],
-    general:   ['nv-nemotron','chatgpt','gemini','glm','deepseek','kimi','claude','qwen','open-free']
+    general:   ['nv-nemotron','chatgpt','meta','gemini','glm','deepseek','kimi','claude','qwen','open-free']
   };
 
   var CUES = {
