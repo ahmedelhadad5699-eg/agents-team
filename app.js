@@ -5,6 +5,17 @@
   var $ = function (s) { return document.querySelector(s); };
 
   /* توكن مستخدم مدعو: ييجي في اللينك #u=... — بنتحقق منه الأول، ومبنبعتهوش غير لو الحساب مسموح له بالغرفة */
+  var MY_BUILD = '20270101e';
+  (function () {
+    try {
+      if (window.APP_BUILD && window.APP_BUILD !== MY_BUILD && !sessionStorage.getItem('mt_ver_reload')) {
+        sessionStorage.setItem('mt_ver_reload', '1');
+        location.reload();
+        return;
+      }
+      sessionStorage.removeItem('mt_ver_reload');
+    } catch (e) {}
+  })();
   var RELAY_BASE = A.RELAY;
   var USER_TOKEN = (function () {
     var m = location.hash.match(/u=([A-Za-z0-9\-]+)/);
@@ -730,7 +741,12 @@
       .then(function (r) { return r.json(); })
       .then(function (j) {
         var u = j && j.user;
-        if (!u) { sendUserHeader(USER_TOKEN); return done(false); }
+        if (!u) {
+          /* توكن مش صالح: بنمسحه وبنكمل زائر — من غير ما نطلب من حد يعمل حاجة */
+          try { localStorage.removeItem('mt_user'); } catch (e) {}
+          USER_TOKEN = '';
+          return done(false);
+        }
         ME = u;
         var rooms = u.rooms || [];
         var ok = rooms.indexOf('all') >= 0 || rooms.indexOf(roomKey) >= 0;
