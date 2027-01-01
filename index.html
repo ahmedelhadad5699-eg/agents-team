@@ -1006,7 +1006,7 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       var cur = (r.key === roomKey) ? ' aria-current="page"' : '';
       var n = r.ids ? r.ids.length : 24;
       return '<a class="tab" href="' + href + '"' + cur + '><span class="ti">' + r.icon + '</span>' +
-             '<span class="tl">' + r.label + '</span><span class="tn">' + n + '</span></a>';
+             '<span class="tl">' + r.label + '</span><span class="tn">' + num(n) + '</span></a>';
     }
     nav.innerHTML = '<span class="tgroup">غرفتي</span>' + mine.map(tab).join('') +
                     '<span class="tsep" aria-hidden="true"></span>' +
