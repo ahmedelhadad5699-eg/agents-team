@@ -770,7 +770,7 @@
     btn.addEventListener('click', function () {
       btn.disabled = true; btn.textContent = 'الفريق بيرد…';
       var task = 'انت عضو في فريق مشكاة. موسى نائب الرئيس بيطلب: فكّر وجهّز ردك بنفسك، ورد بسرعة بجملة أو جملتين: حتة واحدة هتنفذها بنفسك النهاردة لتطوير المنصة، وازاي هتتعاون فيها مع رئيس قسمك أو قسم تاني. مخرج واضح لا كلام عام.';
-      var heads = ['nv-ultra', 'groq', 'or-glm', 'nv-inkling-mini'];
+      var heads = ['nv-ultra', 'groq', 'nv-inkling-mini', 'open-free'];
       Promise.all(heads.map(function (id) {
         renderEvent({ type:'thinking', member:id, meta:{ via:'السيرفر' } });
         return fetch(A.RELAY + '/chat', { method:'POST', headers:{ 'content-type':'application/json' },
