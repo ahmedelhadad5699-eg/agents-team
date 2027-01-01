@@ -250,7 +250,7 @@ body{font-weight:400}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ---------- الجولة ٣ (اقتراح gemini): منع التسرب الأفقي وقصّ الأسماء الطويلة ---------- */
-html,body{overflow-x:clip}
+html,body{overflow-x:clip;overflow-y:visible}
 .roster{min-width:0}
 .chip{max-width:100%;min-width:0}
 .chip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;max-width:56vw;display:inline-block;vertical-align:bottom}
@@ -314,7 +314,7 @@ html,body{overflow-x:clip}
 html{min-height:100%;background:var(--nx-bg);scroll-behavior:smooth;scroll-padding-top:72px}
 body{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
 body.kb-open{padding-bottom:calc(92px + var(--kb,0px) + env(safe-area-inset-bottom))}
-body{min-height:100vh;min-height:100dvh;min-width:320px;gap:0;overflow-x:hidden;
+body{min-height:100vh;min-height:100dvh;min-width:320px;gap:0;overflow-x:clip;
  background:radial-gradient(ellipse at 50% -24%,rgba(63,91,130,.30),transparent 56%),
  linear-gradient(180deg,#0a1423 0%,#070d18 62%,#09111e 100%);color:var(--nx-text)}
 body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.22;
