@@ -1,11 +1,11 @@
 name: mishkat-room
 
-# غرفة مشكاة على جيت هاب: الردود بتتولد هنا نفسها، من غير أي سيرفر خارجي.
+# غرفة مشكاة على جيت هاب: الرسايل بتتخزن في Issue، والرد بيتولّد ويترجع كتعليق.
 on:
-  issues:
-    types: [opened, edited]
   issue_comment:
     types: [created]
+  issues:
+    types: [opened]
   push:
     branches: [main]
   workflow_dispatch:
@@ -13,7 +13,6 @@ on:
 permissions:
   contents: read
   issues: write
-  models: read
 
 concurrency:
   group: mishkat-room
@@ -30,11 +29,20 @@ jobs:
           ISSUE: ${{ github.event.issue.number || 1 }}
         run: |
           python3 - <<'PY'
-          import json, os, urllib.request, traceback
+          import json, os, urllib.request
 
           repo = os.environ['REPO']; issue = os.environ['ISSUE']; token = os.environ['GH_TOKEN']
           API = f'https://api.github.com/repos/{repo}/issues/{issue}'
-          H = {'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
+          H = {'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json',
+               'X-GitHub-Api-Version': '2022-11-28'}
+          RELAY = 'https://agents-team-relay.alaqadelrateb-eg.workers.dev'
+
+          def call(url, data=None, headers=None):
+              req = urllib.request.Request(url, data=json.dumps(data).encode() if data else None,
+                                           headers=headers or H, method='POST' if data else 'GET')
+              with urllib.request.urlopen(req, timeout=90) as r:
+                  raw = r.read().decode()
+              return json.loads(raw) if raw.strip() else {}
 
           def post_note(text):
               try:
@@ -42,25 +50,17 @@ jobs:
               except Exception:
                   pass
 
-          def call(url, data=None, headers=None):
-              req = urllib.request.Request(url, data=json.dumps(data).encode() if data else None,
-                                           headers=headers or H, method='POST' if data else 'GET')
-              with urllib.request.urlopen(req, timeout=60) as r:
-                  return json.loads(r.read().decode())
-
           comments = call(API + '/comments?per_page=100')
           owner = repo.split('/')[0]
-          if not comments:
-              print('مفيش رسايل'); raise SystemExit(0)
+          owner_last = [c for c in comments if c['user']['login'] == owner]
+          bot_last = [c for c in comments if c['user']['type'] == 'Bot']
+          if not owner_last:
+              print('مفيش رسالة من صاحب الحساب'); raise SystemExit(0)
+          if bot_last and bot_last[-1]['created_at'] > owner_last[-1]['created_at']:
+              print('آخر رسالة اترد عليها خلاص'); raise SystemExit(0)
 
-          last = comments[-1]
-          if last['user']['login'] != owner:
-              print('آخر رسالة مش من صاحب الحساب — مفيش حاجة أرد عليها'); raise SystemExit(0)
-
-          # آخر ١٢ رسالة كسياق
-          history = comments[-12:]
           msgs = []
-          for c in history:
+          for c in comments[-12:]:
               role = 'user' if c['user']['login'] == owner else 'assistant'
               msgs.append({'role': role, 'content': (c['body'] or '')[:4000]})
 
@@ -68,36 +68,25 @@ jobs:
                     'ممنوع تخترع أرقام أو مصادر. لو مش متأكد قول إنك مش متأكد. '
                     'ممنوع تدّعي إنك عضو تاني أو تنقل كلام حد. الرد قصير ومركّز.')
 
+          text = ''
           try:
-              pass
-          except Exception:
-              pass
-          body = {'model': 'openai/gpt-4o-mini', 'temperature': 0.4,
-                  'messages': [{'role': 'system', 'content': system}] + msgs}
-          endpoints = [
-              ('https://models.github.ai/inference/chat/completions', 'openai/gpt-4o-mini'),
-              ('https://models.inference.ai.azure.com/chat/completions', 'gpt-4o-mini'),
-          ]
-          text = None; errs = []
-          for url, model in endpoints:
-              body['model'] = model
+              req = urllib.request.Request(RELAY + '/chat',
+                                           data=json.dumps({'provider': 'groq', 'system': system, 'messages': msgs}).encode(),
+                                           headers={'content-type': 'application/json'}, method='POST')
+              with urllib.request.urlopen(req, timeout=90) as r:
+                  out = json.loads(r.read().decode())
+              text = (out.get('text') or '').strip()
+          except Exception as e:
+              d = ''
               try:
-                  out = call(url, body, {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json',
-                                         'Accept': 'application/json'})
-                  cand = (out.get('choices') or [{}])[0].get('message', {}).get('content', '')
-                  if cand.strip():
-                      text = cand.strip(); break
-                  errs.append(url.split('/')[2] + ': رد فاضي')
-              except Exception as e:
-                  d = ''
-                  try:
-                      d = e.read().decode()[:200]
-                  except Exception:
-                      d = str(e)[:200]
-                  errs.append(url.split('/')[2] + ': ' + d)
-          if not text:
-              post_note('تعذّر توليد الرد: ' + ' | '.join(errs))
+                  d = e.read().decode()[:200]
+              except Exception:
+                  d = str(e)[:200]
+              post_note('تعذّر توليد الرد من الـrelay: ' + d)
               raise SystemExit(0)
+
+          if not text:
+              post_note('الـrelay رجع رد فاضي.'); raise SystemExit(0)
 
           call(API + '/comments', {'body': text})
           print('اترد:', text[:120])
