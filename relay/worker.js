@@ -661,18 +661,23 @@ export default {
       const sub = url.pathname.slice(2);
       const id = env.ROOM.idFromName(roomName);
       const stub = env.ROOM.get(id);
-      const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys', '/q/send'];
-      if (driverOnly.indexOf(url.pathname) >= 0) {
-        if (!(await driverOk(req, env))) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
-      }
-      /* صلاحيات المستخدم: أي طلب معاه x-user بيتحقق من الغرفة ومن حق الإرسال على السيرفر */
+      /* صلاحيات المستخدم: المستخدمين والدعوات متخزنين في غرفة الفريق (global) */
       const userTok = req.headers.get('x-user') || '';
+      let u = null;
       if (userTok && sub !== '/join' && sub !== '/whoami') {
-        let u = null;
         try {
-          const wr = await stub.fetch(new Request('https://do/whoami', { headers:{ 'x-user':userTok } }));
+          const teamStub2 = env.ROOM.get(env.ROOM.idFromName('team'));
+          const wr = await teamStub2.fetch(new Request('https://do/whoami', { headers:{ 'x-user':userTok } }));
           u = (await wr.json()).user;
         } catch (e) {}
+      }
+      const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys', '/q/send'];
+      if (driverOnly.indexOf(url.pathname) >= 0) {
+        const okDriver = await driverOk(req, env);
+        const okUserSend = (sub === '/send' && u && u.canSend);
+        if (!okDriver && !okUserSend) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
+      }
+      if (userTok && sub !== '/join' && sub !== '/whoami') {
         if (!u) return fail('bad_user', 'توكن المستخدم غلط', 403, origin);
         const roomKey = roomName === 'team' ? 'all' : roomName.replace('room-', '');
         if (u.rooms.indexOf('all') < 0 && u.rooms.indexOf(roomKey) < 0) {
