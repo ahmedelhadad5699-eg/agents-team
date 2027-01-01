@@ -18,7 +18,7 @@ const PROVIDERS = {
   qwen:     { kind:'openai', url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions', key:'DASHSCOPE_KEY', model:'qwen-plus' },
   gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' },
   openrouter:{ kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3.5-lightning:free' },
-  'or-glm':   { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'z-ai/glm-5.3:free' , tmo:45000 },
+  'or-glm':   { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'z-ai/glm-5.3:free' , tmo:45000, mt:1400 },
   'or-ultra': { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b:free' , tmo:45000 },
   'nv-nemotron':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-lightning-30b-a3b' , tmo:45000 },
   'nv-ultra':   { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b' , tmo:55000 },
@@ -26,8 +26,8 @@ const PROVIDERS = {
   'nv-super-vl':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-super-vl-120b-a12b' , tmo:60000 },
   'nv-laguna':  { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'poolside/laguna-xs-2.1' , tmo:45000 },
   'nv-qwen':    { kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'qwen/qwen4-35b-a3b' , tmo:45000 },
-  'nv-inkling-mini':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'thinkingmachines/inkling-2-mini' , tmo:60000 },
-  'nv-inkling-small':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'thinkingmachines/inkling-2-small' , tmo:60000 },
+  'nv-inkling-mini':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'thinkingmachines/inkling-2-mini' , tmo:60000, mt:1600 },
+  'nv-inkling-small':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'thinkingmachines/inkling-2-small' , tmo:60000, mt:1400 },
   'open-free':  { kind:'openai', url:'https://text.pollinations.ai/openai', key:'NO_KEY', model:'openai' }
 };
 
@@ -419,14 +419,27 @@ async function serverAnswer(env, stub, providerId, system, messages) {
   const p = PROVIDERS[providerId];
   const key = await keyFor(env, stub, providerId);
   if (!key) throw new Error('مفيش مفتاح لـ ' + providerId);
-  const body = { system:system, messages:messages, max_tokens:900, temperature:0.6 };
-  const call = p.kind === 'gemini' ? callGemini(p, key, body) : callOpenAI(p, key, body);
-  const out = await Promise.race([
-    call,
-    new Promise((_, rej) => setTimeout(() => rej(new Error('مردش في الوقت (' + (p.model || providerId) + ')')), Number(p.tmo) || 28000))
-  ]);
-  if (!out.text) throw new Error(out.detail || 'المزوّد مردش');
-  return out.text;
+  const maxTok = Number(p.mt) || 900;
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const body = { system:system, messages:messages, max_tokens:maxTok, temperature: attempt === 1 ? 0.6 : 0.3 };
+    const call = p.kind === 'gemini' ? callGemini(p, key, body) : callOpenAI(p, key, body);
+    let out;
+    try {
+      out = await Promise.race([
+        call,
+        new Promise((_, rej) => setTimeout(() => rej(new Error('مردش في الوقت (' + (p.model || providerId) + ')')), Number(p.tmo) || 28000))
+      ]);
+    } catch (e) {
+      lastErr = e;
+      if (attempt === 2) throw e;
+      continue;
+    }
+    if (out && out.text && String(out.text).trim()) return out.text;
+    lastErr = new Error((out && out.detail) || 'المزوّد مردش');
+    if (attempt === 2) throw lastErr;
+  }
+  throw lastErr || new Error('المزوّد مردش');
 }
 
 function protocolOf(txt) {
