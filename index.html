@@ -662,7 +662,22 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     init: function (opts) {
       if (opts && opts.mode) this.mode = opts.mode;
       this.seq = 0;
+      this.loadProviders();
     },
+
+    /* مزوّدو السيرفر المتاحين دلوقتي — عشان أول رد ييجي فورًا */
+    serverOk: {},
+    loadProviders: function () {
+      var self = this;
+      return fetch(A.RELAY + '/health').then(function (r) { return r.json(); }).then(function (d) {
+        var p = (d && d.providers) || {}, ok = {};
+        Object.keys(p).forEach(function (k) { if (p[k] && p[k].configured) ok[k] = true; });
+        self.serverOk = ok;
+        if (typeof self.onProviders === 'function') self.onProviders(ok);
+        return ok;
+      }).catch(function () { return {}; });
+    },
+    isServer: function (id) { return !!this.serverOk[id]; },
 
     emit: function (ev) { if (typeof this.onEvent === 'function') this.onEvent(ev); },
     setDriver: function (d) { if (typeof this.onDriver === 'function') this.onDriver(d || { online:false }); },
@@ -715,10 +730,10 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
       this.polling = true;
       var tick = function () {
         self.poll().catch(function () {}).then(function () {
-          self.timer = setTimeout(tick, self.job ? 2200 : 10000);
+          self.timer = setTimeout(tick, self.job ? 700 : 2500);
         });
       };
-      this.timer = setTimeout(tick, delay || 1000);
+      this.timer = setTimeout(tick, delay || 700);
     },
 
     poll: function () {
@@ -976,9 +991,34 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
   function refreshMemory() { R.loadMemory().then(function (list) { memory = list; renderMemory(); }).catch(function () {}); }
 
   /* ---------- رسائل الغرفة ---------- */
-  var thinkingEl = null, queuedEl = null;
+  var thinkingEls = {}, thinkingTimer = null, queuedEl = null;
   function clearQueued() { if (queuedEl && queuedEl.parentNode) queuedEl.parentNode.removeChild(queuedEl); queuedEl = null; }
-  function clearThinking() { if (thinkingEl && thinkingEl.parentNode) thinkingEl.parentNode.removeChild(thinkingEl); thinkingEl = null; }
+  function removeThinking(id) {
+    var el = thinkingEls[id];
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    delete thinkingEls[id];
+    if (!Object.keys(thinkingEls).length && thinkingTimer) { clearInterval(thinkingTimer); thinkingTimer = null; }
+  }
+  function clearThinking(id) {
+    if (id && thinkingEls[id]) { removeThinking(id); return; }
+    Object.keys(thinkingEls).forEach(removeThinking);
+  }
+  function paintThinking(el) {
+    var m = A.memberById(el._member) || { name:el._member || 'وكيل', role:'' };
+    var secs = Math.max(0, Math.round((Date.now() - el._t0) / 1000));
+    var via = el._via || '';
+    var label = via === 'السيرفر' ? 'بيسأل السيرفر…' : 'بيكتب…';
+    var extra = secs >= 90 ? ' · بياخد وقت أطول من المتوقع' : '';
+    el.innerHTML = '<div class="head">' + avatarFor(m) + '<b>' + esc(displayName(m)) + '</b>' +
+      '<span class="who-role">' + esc(m.role) + '</span>' +
+      (via ? '<span class="via">' + esc(via) + '</span>' : '') + '</div>' +
+      '<div class="body"><span class="pulse"></span> ' + label +
+      ' <small>' + secs + 'ث' + extra + '</small></div>' +
+      (secs >= 150 ? '<div class="status"><button class="retry" type="button">إعادة إرسال</button><span class="st fail">لم يرد في الوقت</span></div>' : '');
+    var rb = el.querySelector('.retry');
+    if (rb) rb.addEventListener('click', function () { if (lastSent) R.send(lastSent); });
+  }
+  function tickThinking() { Object.keys(thinkingEls).forEach(function (k) { paintThinking(thinkingEls[k]); }); }
   function showQueued(plan) {
     var m = A.memberById(plan && plan.primary);
     clearQueued();
@@ -989,12 +1029,20 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     roomEl.appendChild(queuedEl);
     scrollDown();
   }
-  function showThinking(memberId, site) {
-    var m = A.memberById(memberId) || { name:memberId || 'وكيل', role:'', site:site || '' };
-    if (!thinkingEl) { thinkingEl = document.createElement('div'); thinkingEl.className = 'msg agent thinking'; roomEl.appendChild(thinkingEl); }
-    thinkingEl.innerHTML = '<div class="head"><b>' + esc(m.name) + '</b><span class="who-role">' + esc(m.role) + '</span>' +
-      '<span class="via">' + esc(site || m.site || '') + '</span></div>' +
-      '<div class="body"><span class="pulse"></span> بيسأل الموقع دلوقتي… <small>الرد من شات الوكيل نفسه.</small></div>';
+  function showThinking(memberId, site, via) {
+    var id = memberId || '_';
+    var el = thinkingEls[id];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'msg agent thinking';
+      el._member = memberId;
+      el._t0 = Date.now();
+      thinkingEls[id] = el;
+      roomEl.appendChild(el);
+    }
+    el._via = via || site || (R.isServer && R.isServer(memberId) ? 'السيرفر' : '');
+    paintThinking(el);
+    if (!thinkingTimer) thinkingTimer = setInterval(tickThinking, 1000);
     scrollDown();
   }
 
@@ -1007,8 +1055,9 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
   }
 
   function renderEvent(ev) {
-    if (ev.type === 'thinking') { clearQueued(); showThinking(ev.member, ev.meta && ev.meta.via); return; }
-    if (ev.type === 'agent' || ev.type === 'done') { clearThinking(); clearQueued(); }
+    if (ev.type === 'thinking') { clearQueued(); showThinking(ev.member, ev.meta && ev.meta.via, ev.meta && ev.meta.via); return; }
+    if (ev.type === 'agent') { clearThinking(ev.member); clearQueued(); }
+    if (ev.type === 'done') { clearThinking(); clearQueued(); }
 
     var el = document.createElement('div');
     if (ev.type === 'user') {
@@ -1164,6 +1213,22 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     renderRoster(); renderMembers();
   }
 
+  /* أسرع عضو على السيرفر يناسب نوع الطلب — بيتأكد من /health الحيّ */
+  var FAST_ORDER = {
+    research:['groq','nv-ultra','or-ultra','meta','groq-qwen','openrouter'],
+    code:['groq','nv-qwen','or-glm','nv-ultra','groq-qwen'],
+    write:['groq','or-glm','groq-allam','nv-ultra','meta'],
+    translate:['groq','groq-allam','groq-qwen','nv-ultra'],
+    general:['groq','nv-ultra','or-ultra','meta','groq-qwen','open-free','holo','openrouter']
+  };
+  function fastServerFor(plan) {
+    var list = FAST_ORDER[plan && plan.capability] || FAST_ORDER.general;
+    for (var i = 0; i < list.length; i++) { if (R.isServer(list[i])) return list[i]; }
+    var ok = R.serverOk || {};
+    for (var k in ok) { if (ok[k]) return k; }
+    return null;
+  }
+
   /* ---------- إرسال ---------- */
   function send() {
     var text = inputEl.value.trim();
@@ -1174,14 +1239,28 @@ window.AVATARS = {"chatgpt": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD
     sendBtn.disabled = true;
     stopBtn.hidden = false;
     var plan = A.planFor(text);
+    /* أول رد سريع: لو أول خطوة على المتصفح، نقدّم خطوة من مزوّد سيرفر متاح
+       عشان الرد ييجي في نفس الطلب بدل ما يستنى دورة المتصفح. */
+    var fast = fastServerFor(plan);
+    if (fast && !(plan.steps[0] && plan.steps[0].member === fast)) {
+      plan.steps = [{ id:'s0', member:fast, title:'رد سريع من السيرفر', kind:'work', group:1 }]
+        .concat(plan.steps.map(function (st, i) {
+          return { id:'s' + (i + 1), member:st.member, title:st.title, kind:st.kind, optional:st.optional, group:(Number(st.group) || 1) + 1 };
+        }));
+      plan.primary = fast;
+      plan.fastFirst = true;
+    }
     currentPlan = plan;
+    if (R.mode === 'bridge') {
+      plan.steps.forEach(function (st) {
+        if (!st || !st.member) return;
+        showThinking(st.member, '', R.isServer(st.member) ? 'السيرفر' : '');
+      });
+    }
     var p = R.send(text);
     if (p && p.then) p.then(function () { sendBtn.disabled = false; }).catch(function () { sendBtn.disabled = false; });
     else sendBtn.disabled = false;
-    if (R.mode === 'bridge') {
-      showQueued(plan);
-      if (!driver.online) showHint('المتصفح مش متوصل دلوقتي، فالطلب بيستنى في الطابور لحد أول دورة للدرايفر (كل ٥ دقايق).');
-    }
+    if (R.mode === 'bridge' && !driver.online) showHint('المتصفح مش متوصل دلوقتي — أعضاء السيرفر هيردوا فورًا، والباقي هيستنى أول دورة للدرايفر.');
     renderPlan();
   }
 
