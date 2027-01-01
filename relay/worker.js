@@ -475,7 +475,8 @@ function protocolOf(txt) {
 function sysFor(id, memory, prev) {
   const info = MEMBER_INFO[id] || { name:id, role:'' };
   let s = 'انت ' + info.name + '، وكيل حقيقي جوه فريق أحمد. شغلك: ' + info.role + '.\n' +
-    'بتكلم أحمد بالمصري، مباشر وبلا مقدمات، ومتخترعش أرقام أو مصادر.\n';
+    'بتكلم أحمد بالمصري، مباشر وبلا مقدمات، ومتخترعش أرقام أو مصادر.\n' +
+    'ممنوع تمامًا تنقل كلام عضو تاني أو تخترع رأيه أو تكتب على لسانه. لو عضو ما ردش، اكتب «لم يرد» ومتكتبش كلام منسوب له.\n';
   if (memory && memory.length) s += 'اللي الفريق فاكره عن شغله:\n' + memory.slice(-12).map((m) => '- ' + m.text).join('\n') + '\n';
   if (prev) s += 'اللي الخطوة اللي قبلك قالته:\n' + prev + '\n';
   s += 'لو محتاج حاجة من زميل: {"ask":{"to":"<id>","q":"<سؤال>"}} وبس. الزملاء: ' + Object.keys(MEMBER_INFO).join('، ') + '\n';
@@ -499,6 +500,13 @@ async function runStep(stub, env, job, step, prevText) {
       ? 'راجع الجواب ده وقلّي الغلط أو الناقص في نقاط قصيرة:\n' + (prevText || job.text)
       : job.text;
     let answer = await serverAnswer(env, stub, id, sysFor(id, mem, step.kind === 'review' ? '' : prevText), [{ role:'user', content:ask }]);
+    /* منع اختراع كلام على لسان زملاء: لو الرد نسب كلام لعضوين أو أكتر بعلامات اقتباس، اترفض واتعاد مرة */
+    const others = Object.keys(MEMBER_INFO).filter((x) => x !== id);
+    const attributed = others.filter((o) => new RegExp('(^|[\\s*_])' + o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([\\s*_:،]|$)').test(answer || '') && /["«”]/.test(answer || ''));
+    if (attributed.length >= 2) {
+      const retryAsk = ask + '\n\nمهم: متكتبش أي كلام منسوب لأعضاء تانيين ولا تخترع ردودهم. اتكلم بصفتك انت بس.';
+      answer = await serverAnswer(env, stub, id, sysFor(id, mem, ''), [{ role:'user', content:retryAsk }]);
+    }
     const proto = protocolOf(answer);
     if (proto && proto.type === 'ask' && MEMBER_INFO[proto.to] && await keyFor(env, stub, proto.to)) {
       await roomFetch(stub, '/event', { job:job.id, internal:true, events:[{ type:'note', job:job.id, step:step.id, text:((MEMBER_INFO[id] || {}).name || id) + ' سأل ' + ((MEMBER_INFO[proto.to] || {}).name || proto.to) + ': ' + proto.q, meta:{ kind:'ask' } }] });
