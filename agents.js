@@ -150,6 +150,15 @@
       .toLowerCase().replace(/\s+/g, ' ').trim();
   }
 
+  /* أعضاء مفاتيحهم على NVIDIA NIM: نفس مفتاح nv-ultra، بموديل مختلف لكل واحد */
+  var NIM = {
+    'qwen':   { provider:'nv-ultra', model:'qwen/qwen4-35b-a3b',      live:true  },
+    'glm':    { provider:'nv-ultra', model:'z-ai/glm-5.3-flash',      live:false },
+    'kimi':   { provider:'nv-ultra', model:'moonshotai/kimi-k3.1-pro', live:false },
+    'deepseek': { provider:null,     model:null,                      live:false }
+  };
+  function nimFor(id) { var n = NIM[id]; return (n && n.live) ? n : null; }
+
   function memberById(id) {
     for (var i = 0; i < MEMBERS.length; i++) if (MEMBERS[i].id === id) return MEMBERS[i];
     return null;
@@ -318,10 +327,9 @@
   }
 
   global.Agents = {
-    RELAY: RELAY, MEMBERS: MEMBERS, CAP_LABEL: CAP_LABEL, ORDER: ORDER,
+    RELAY: RELAY, MEMBERS: MEMBERS, CAP_LABEL: CAP_LABEL, ORDER: ORDER, nimFor: nimFor, NIM: NIM,
     SKIPPED: SKIPPED, norm: norm, memberById: memberById, route: route, parseProtocol: parseProtocol,
     systemFor: systemFor, errText: errText, rosterLine: rosterLine,
     planFor: planFor, usable: usable, pick: pick
   };
 })(typeof window !== 'undefined' ? window : globalThis);
-
