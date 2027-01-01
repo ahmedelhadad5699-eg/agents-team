@@ -66,6 +66,23 @@ button.ghost{background:transparent;color:var(--accent);border:1px solid var(--a
 #install{margin:4px auto 6px;display:block}
 #install[hidden],#iosHint[hidden]{display:none}
 #iosHint{margin:0 14px 8px;font-size:12px;color:var(--dim);text-align:center}
+/* وضع الفريق */
+#teamBtn{margin:0 auto 10px;display:block}
+.msg.team-out{white-space:pre-wrap}
+.msg.team-plan{white-space:pre-line}
+.msg.team-final{border:2px solid var(--gold);background:var(--me);font-size:16px;white-space:pre-wrap}
+.msg.team-bar{border-color:var(--accent)}
+.msg.team-bar .tstatus{margin:4px 0 2px;color:var(--ink)}
+.tstop{min-height:40px;margin-top:4px}
+#tboard{margin:0 14px 10px;background:var(--card);border:1px solid var(--edge);border-radius:12px;padding:8px 12px;font-size:13px}
+#tboard summary{cursor:pointer;color:var(--gold);font-weight:700}
+#tboard .tbtask{margin:6px 0 2px;overflow-wrap:anywhere}
+#tboard .tbstatus{color:var(--accent);font-size:12px}
+#tboard .tbrow{color:var(--dim);font-size:12px;overflow-wrap:anywhere;padding:2px 0}
+#tboard .tbrow.done{color:var(--accent)}
+#tboard .tbrow.bad{color:var(--err)}
+#tbclear{min-height:36px;margin-top:6px}
+@media (max-width:480px){#tboard{margin:0 10px 10px}}
 </style>
 </head><body>
 <header>
@@ -74,9 +91,11 @@ button.ghost{background:transparent;color:var(--accent);border:1px solid var(--a
 </header>
 <input id="findm" type="search" placeholder="ابحث عن عضو بالاسم أو الدور…" aria-label="ابحث عن عضو"><div id="team"></div>
 <button id="activate" class="ghost" type="button">فعّل الفريق الآن — رد سريع من الأعضاء</button>
+<button id="teamBtn" class="ghost" type="button">وضع الفريق — اكتب طلبك بعد /فريق</button>
 <a id="report" href="#" target="_blank" rel="noopener">بلّغ عن مشكلة</a>
 <button id="install" class="ghost" type="button" hidden>ثبّت مشكاة على موبايلك</button>
 <p id="iosHint" hidden>على آيفون: افتح الصفحة من Safari، واضغط زرار المشاركة، واختار «إضافة إلى الشاشة الرئيسية».</p>
+<details id="tboard" open><summary>لوحة الفريق (على المتصفح ده بس)</summary><div id="tbbody"></div><button type="button" class="ghost" id="tbclear">امسح اللوحة</button></details>
 <main id="room"></main>
 <form id="composer"><textarea id="input" rows="1" placeholder="اكتب طلبك للفريق…"></textarea><button type="submit">ابعت</button></form>
 <script>
@@ -279,8 +298,237 @@ function runChain(ids,t,mode){
    showBar();
    return play(next,r+1,true);});}
  return play(ids,1,false);}
+/* TEAM-CORE-START */
+/* وضع الفريق: منطق نقي من غير DOM. بيتجرّب في Node بـ fetch وهمي وتوقيتات معمولة. */
+var TEAM_CAP=10,TEAM_TIMEOUT=45000,TEAM_MAX_STEPS=4,TEAM_RESERVE_CALLS=3;
+var TEAM_COORD_PROVIDER='groq-qwen',TEAM_MERGER_ID='memory-keeper',TEAM_MERGER_PROVIDER='nv-nano';
+var TEAM_REVIEWER_ID='bug-reviewer',TEAM_CRITIC_ID='critic';
+var TEAM_EXCLUDE=['coord','bug-reviewer','critic','memory-keeper','nv-inkling-mini','nv-inkling-small','open-free','or-glm'];
+var TEAM_CODE_RE=/كود|برمج|صفح|واجهة|زرار|html|css|javascript|\bjs\b|api|سيرفر|function|script/i;
+var TEAM_TRANS_RE=/ترجم|translat/i;
+var TEAM_COORD_SYSTEM='انت منسّق فريق مشكاة. قسّم طلب أحمد لخطوات صغيرة من 2 لـ 4، واختار لكل خطوة عضو واحد بالظبط من الأسماء المتاحة. رد بـ JSON بس بالشكل ده، من غير أي كلام قبله أو بعده: {"steps":[{"member":"اسم العضو","task":"الخطوة"}]}';
+var TEAM_WORKER_SYSTEM='انت عضو في فريق مشكاة، وبتشتغل على جزء واحد من طلب أحمد. ركّز على جزئك بس، وبالعربي المصري البسيط، ومن غير مقدمات.';
+var TEAM_REVIEW_NOTE='\nانت بتراجع مخرجات الفريق اللي فوق. رد بنقط قصيرة بس.';
+var TEAM_MERGE_SYSTEM='انت بتدمج مخرجات فريق مشكاة في رد نهائي واحد بالعربي المصري البسيط. اعتمد على اللي اتكتب بس، ومتضيفش معلومة جديدة. لو فيه تعارض بين الأعضاء قوله. ابدأ بالرد مباشرة من غير مقدمة.';
+function tnorm(s){return String(s||'').replace(/[ً-ٰٟـ]/g,'').replace(/[إأآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase().trim();}
+function teamEligible(m){return !!(m&&m.server&&!m.needKey&&!m.real&&m.call&&TEAM_EXCLUDE.indexOf(m.id)<0);}
+function teamFind(name,members,pool){var n=tnorm(String(name||'').replace(/^\s*[@＠]/,''));if(!n)return null;
+ for(var i=0;i<members.length;i++){var m=members[i];if(pool&&!pool(m))continue;
+  if(tnorm(m.call)===n||tnorm(m.name)===n||tnorm(m.id)===n)return m;}
+ return null;}
+/* تحليل الخطة: JSON الأول، وبعدين سطور "اسم: مهمة". أسماء مش معروفة بتتشال، والتكرار بيتشال، والحد ٤ خطوات.
+   لو طلع أقل من خطوتين صحيحتين بيرجّع null والمستدعي يستخدم الخطة الاحتياطية. */
+function parseTeamPlan(raw,members){
+ var s=String(raw||''),out=[],seen={};
+ function put(name,task){var m=teamFind(name,members,teamEligible);if(!m||seen[m.id])return;seen[m.id]=1;
+  var t=String(task||'').replace(/\s+/g,' ').trim().slice(0,300)||'ساعد في الجزء اللي يخصّ تخصصك من الطلب';
+  out.push({memberId:m.id,name:m.call,task:t});}
+ var a=s.indexOf('{'),b=s.lastIndexOf('}');
+ if(a>=0&&b>a){var j=null;try{j=JSON.parse(s.slice(a,b+1));}catch(e){j=null;}
+  if(j&&Array.isArray(j.steps))j.steps.forEach(function(st){if(st&&typeof st==='object')put(st.member,st.task);});}
+ if(out.length<2){out=[];seen={};
+  s.split(/\r?\n/).forEach(function(line){var mm=/^\s*(?:[-*•]|\d+[.)\-]?)?\s*([^:：|\-–—]{2,40}?)\s*[:：|\-–—]\s*(.+)$/.exec(line);if(mm)put(mm[1],mm[2]);});}
+ if(out.length<2)return null;
+ return out.slice(0,TEAM_MAX_STEPS);}
+/* الخطة الاحتياطية: لو المنسّق ما ردّش بخطة صالحة. بتختار تخصصين حسب الكلام */
+function fallbackPlan(task,members){
+ var t=String(task||'');
+ var names=TEAM_CODE_RE.test(t)?['مبرمج','مطوّر واجهات']:(TEAM_TRANS_RE.test(t)?['مترجم','كاتب محتوى']:['كاتب محتوى','باحث']);
+ var picked=[];names.forEach(function(n){var m=teamFind(n,members,teamEligible);if(m&&picked.indexOf(m)<0)picked.push(m);});
+ if(picked.length<2)members.filter(teamEligible).forEach(function(m){if(picked.length<2&&picked.indexOf(m)<0)picked.push(m);});
+ var short=t.replace(/\s+/g,' ').trim().slice(0,200);
+ return picked.slice(0,2).map(function(m){return {memberId:m.id,name:m.call,task:'ساعد في الجزء اللي يخصّ تخصصك من الطلب: '+short};});}
+/* ميزانية النداءات: كل نداء بيحجز الخانات اللي بعده (مراجعة + دمج) عشان الدمج دايمًا يلحق يتعمل */
+function teamBudget(cap){var used=0;return{
+ used:function(){return used;},
+ allow:function(reserve){return used+1+(reserve||0)<=cap;},
+ take:function(){used++;return used;}};}
+function teamControl(){return{stopped:false,wake:[],aborters:[]};}
+function teamStop(ctl){if(!ctl||ctl.stopped)return;ctl.stopped=true;
+ ctl.aborters.splice(0).forEach(function(ac){try{ac.abort();}catch(e){}});
+ ctl.wake.splice(0).forEach(function(f){f();});}
+/* نداء واحد بمهلة. ما بيرميش خطأ: بيرجّع {ok:false,kind} */
+function teamCall(deps,ctl,provider,messages,system){
+ if(ctl.stopped)return Promise.resolve({ok:false,kind:'stopped'});
+ var ac=deps.AbortController?new deps.AbortController():null;
+ if(ac)ctl.aborters.push(ac);
+ var timer=null,wk=null;
+ var body={provider:provider,messages:messages};if(system)body.system=system;
+ var guard=new Promise(function(res){
+  timer=deps.setTimeout(function(){res({ok:false,kind:'timeout'});},deps.timeoutMs||TEAM_TIMEOUT);
+  wk=function(){res({ok:false,kind:'stopped'});};ctl.wake.push(wk);});
+ var req=Promise.resolve().then(function(){return deps.fetch(deps.relay+'/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:ac?ac.signal:undefined});})
+  .then(function(r){return r.json();})
+  .then(function(j){if(j&&typeof j.text==='string'&&j.text.trim())return{ok:true,text:j.text.trim()};return{ok:false,kind:'relay'};},
+        function(e){return{ok:false,kind:(e&&e.name==='AbortError')?'abort':'network'};});
+ return Promise.race([req,guard]).then(function(res){
+  deps.clearTimeout(timer);
+  var k=ctl.wake.indexOf(wk);if(k>=0)ctl.wake.splice(k,1);
+  if(res.kind==='timeout'||res.kind==='stopped'){if(ac)try{ac.abort();}catch(e){}}
+  if(ac){var q=ctl.aborters.indexOf(ac);if(q>=0)ctl.aborters.splice(q,1);}
+  return res;});}
+/* نداء مع إعادة محاولة واحدة بس، ولو الميزانية تسمح */
+function teamCallRetry(deps,ctl,budget,reserve,provider,messages,system){
+ if(ctl.stopped)return Promise.resolve({ok:false,kind:'stopped'});
+ if(!budget.allow(reserve))return Promise.resolve({ok:false,kind:'budget'});
+ budget.take();
+ return teamCall(deps,ctl,provider,messages,system).then(function(r){
+  if(r.ok||r.kind==='stopped'||ctl.stopped)return r;
+  if(!budget.allow(reserve))return r;
+  budget.take();
+  return teamCall(deps,ctl,provider,messages,system);});}
+function teamErrText(r){var k=r&&r.kind;
+ if(k==='timeout')return 'المزوّد ما ردّش في ٤٥ ثانية';
+ if(k==='budget')return 'وصلنا لحد عدد الردود في الوضع ده، فاتخطّت الخطوة';
+ if(k==='stopped')return 'اتوقف بطلبك';
+ if(k==='network'||k==='abort')return 'ما قدرش يوصل للسيرفر دلوقتي';
+ return 'السيرفر ما ردّش برد مفيد';}
+function teamStatusAr(s){return {done:'تم',failed:'فشل',skipped:'اتخطّى',stopped:'اتوقف',running:'شغّال',waiting:'مستني'}[s]||'';}
+/* الخط الرئيسي: منسّق ← أعضاء واحد ورا التاني ← مراجع أخطاء ومنتقد معًا ← دمج */
+function runTeamCore(task,members,deps,emit,ctl){
+ function E(ev,p){try{if(emit)emit(ev,p);}catch(e){}}
+ ctl=ctl||teamControl();
+ var budget=teamBudget(TEAM_CAP);
+ var res={task:task,plan:[],planFrom:'',steps:[],review:null,critic:null,final:'',finalRaw:false,status:'ok',calls:0,error:''};
+ var roster=members.filter(teamEligible).map(function(m){return m.call;}).join('، ');
+ function byIdM(id){return members.filter(function(m){return m.id===id;})[0]||null;}
+ function providerOf(m){return (m&&m.via)||(m&&m.id)||'nv-ultra';}
+ function sysOf(m,base){return base+(m&&m.system?'\n'+m.system:'');}
+ function planText(){return res.plan.map(function(p,i){return (i+1)+'. '+p.name+': '+p.task;}).join('\n');}
+ function doneSteps(){return res.steps.filter(function(s){return s.status==='done';});}
+ function boardText(){return doneSteps().map(function(s){return '['+s.name+']: '+s.text.slice(0,600);}).join('\n\n');}
+ function finish(){
+  var st=ctl.stopped?'stopped':(res.status==='failed'?'failed':((res.finalRaw||!res.final)?'partial':'ok'));
+  res.status=st;res.calls=budget.used();E('done',res);return res;}
+ function coordStage(){
+  return teamCallRetry(deps,ctl,budget,TEAM_RESERVE_CALLS,TEAM_COORD_PROVIDER,[{role:'user',content:'طلب أحمد: '+task+'\n\nالأسماء المتاحة: '+roster}],TEAM_COORD_SYSTEM).then(function(r){
+   if(ctl.stopped){res.ended=true;return;}
+   var plan=r.ok?parseTeamPlan(r.text,members):null;
+   res.planFrom=plan?'coord':'fallback';
+   res.plan=plan||fallbackPlan(task,members);
+   if(!res.plan.length){res.ended=true;res.status='failed';res.error='مفيش أعضاء متاحين دلوقتي';return;}
+   E('plan',res);});}
+ function runSteps(i){
+  if(ctl.stopped||i>=res.plan.length)return Promise.resolve();
+  var p=res.plan[i],m=byIdM(p.memberId);
+  var step={idx:i,memberId:p.memberId,name:p.name,task:p.task,status:'running',text:'',error:''};
+  res.steps.push(step);E('step',step);
+  var prior=boardText();
+  var content='طلب أحمد: '+task+'\n\nخطة الفريق:\n'+planText()+'\n\nجزئك: '+p.task+(prior?'\n\nاللي اتعمل قبلك:\n'+prior:'')+'\n\nرد على جزئك بس.';
+  return teamCallRetry(deps,ctl,budget,TEAM_RESERVE_CALLS,providerOf(m),[{role:'user',content:content}],sysOf(m,TEAM_WORKER_SYSTEM)).then(function(r){
+   if(r.ok){step.status='done';step.text=r.text;}
+   else{step.status=r.kind==='stopped'?'stopped':(r.kind==='budget'?'skipped':'failed');step.error=teamErrText(r);}
+   E('step',step);
+   return runSteps(i+1);});}
+ function reviewStage(){
+  var done=doneSteps();
+  if(!done.length){res.status='failed';res.error='كل الأعضاء فشلوا في ردّهم';return Promise.resolve();}
+  var combined=done.map(function(s){return '['+s.name+']\n'+s.text;}).join('\n\n');
+  function rv(id,key){var m=byIdM(id);if(!m)return Promise.resolve(null);
+   var content='طلب أحمد: '+task+'\n\nمخرجات الفريق:\n'+combined+'\n\nراجع المخرجات دي.';
+   return teamCallRetry(deps,ctl,budget,1,providerOf(m),[{role:'user',content:content}],sysOf(m,'')+TEAM_REVIEW_NOTE).then(function(r){
+    var out={id:id,name:m.call,status:r.ok?'done':(r.kind==='stopped'?'stopped':(r.kind==='budget'?'skipped':'failed')),text:r.ok?r.text:'',error:r.ok?'':teamErrText(r)};
+    res[key]=out;E('review',out);return out;});}
+  return Promise.all([rv(TEAM_REVIEWER_ID,'review'),rv(TEAM_CRITIC_ID,'critic')]);}
+ function mergeStage(){
+  if(ctl.stopped)return Promise.resolve();
+  var m=byIdM(TEAM_MERGER_ID);
+  var combined=doneSteps().map(function(s){return '['+s.name+']\n'+s.text;}).join('\n\n');
+  var content='طلب أحمد: '+task+'\n\nمخرجات الأعضاء:\n'+combined+
+   (res.review&&res.review.text?'\n\nملاحظات مراجع الأخطاء:\n'+res.review.text:'')+
+   (res.critic&&res.critic.text?'\n\nملاحظات المنتقد:\n'+res.critic.text:'')+'\n\nاكتب الرد النهائي الواحد.';
+  return teamCallRetry(deps,ctl,budget,0,m?providerOf(m):TEAM_MERGER_PROVIDER,[{role:'user',content:content}],TEAM_MERGE_SYSTEM).then(function(r){
+   if(r.ok){res.final=r.text;res.finalRaw=false;}
+   else if(r.kind!=='stopped'){res.final=combined;res.finalRaw=true;}
+   E('final',res);});}
+ return coordStage().then(function(){
+  if(res.ended)return;
+  return runSteps(0).then(function(){
+   if(ctl.stopped)return;
+   return reviewStage().then(function(){
+    if(res.status==='failed'||ctl.stopped)return;
+    return mergeStage();});});
+ }).then(finish);}
+/* "مين عمل إيه": قايمة بتتبني من الكود نفسه مش من موديل */
+function teamWhoList(res){
+ var lines=(res.steps||[]).map(function(s){return '- '+s.name+': '+s.task+' — '+teamStatusAr(s.status);});
+ if(res.review)lines.push('- '+res.review.name+': مراجعة الأخطاء — '+teamStatusAr(res.review.status));
+ if(res.critic)lines.push('- '+res.critic.name+': نقط الضعف — '+teamStatusAr(res.critic.status));
+ if(res.final||res.finalRaw)lines.push('- أمين الذاكرة: دمج النتايج — '+(res.finalRaw?'ما اتدمجتش (النتايج كما هي)':'تم'));
+ return lines.join('\n');}
+/* TEAM-CORE-END */
+/* ---------- وضع الفريق: المدخل والواجهة ---------- */
+var TEAM_TRIG=/^\s*[\/／@]\s*فريق(?=$|[\s:،,؛.!؟?])/;
+function teamTaskOf(t){var m=TEAM_TRIG.exec(t);return m?t.slice(m[0].length).replace(/^[\s:،,؛.!؟?]+/,'').trim():null;}
+var TBOARD_KEY='mishkat-team-board-v1';
+var tboardState=null;
+function tboardLoad(){try{var raw=localStorage.getItem(TBOARD_KEY);return raw?JSON.parse(raw):null;}catch(e){return null;}}
+function tboardSave(){try{if(tboardState)localStorage.setItem(TBOARD_KEY,JSON.stringify(tboardState));else localStorage.removeItem(TBOARD_KEY);}catch(e){}tboardRender();}
+function tboardRender(){var b=document.getElementById('tbbody');if(!b)return;b.textContent='';
+ var s=tboardState;
+ if(!s){var p=document.createElement('div');p.className='tbrow';p.textContent='مفيش مهمة محفوظة لسه. اكتب /فريق وبعدها المهمة.';b.appendChild(p);return;}
+ var t=document.createElement('div');t.className='tbtask';t.textContent='المهمة: '+s.task;b.appendChild(t);
+ var st=document.createElement('div');st.className='tbstatus';st.textContent='الحالة: '+s.status;b.appendChild(st);
+ (s.steps||[]).forEach(function(x){var r=document.createElement('div');r.className='tbrow'+(x.status==='done'?' done':((x.status==='failed'||x.status==='skipped')?' bad':''));
+  r.textContent=x.name+': '+x.task+' — '+teamStatusAr(x.status);b.appendChild(r);});}
+var TEAM_HEAD={name:'وضع الفريق',role:'ردود الأعضاء في الخطوات',dept:'الفريق',icon:'⇄',hue:45};
+var TEAM_FINAL_HEAD={name:'الرد النهائي',role:'دمج ردود الفريق في رد واحد',dept:'الفريق',icon:'★',hue:45};
+function teamRun(task){
+ var ctl=teamControl();
+ var bar=document.createElement('div');bar.className='msg sys team-bar';
+ bar.innerHTML='<span class="tstatus"></span> <button type="button" class="ghost tstop">وقّف الفريق</button>';
+ room.appendChild(bar);down();
+ var statusEl=bar.querySelector('.tstatus'),stopBtn=bar.querySelector('.tstop');
+ stopBtn.style.minHeight='40px';
+ stopBtn.addEventListener('click',function(){teamStop(ctl);statusEl.textContent='بنوقّف الفريق بطلبك…';});
+ function setBar(t){statusEl.textContent=t;}
+ var board={task:task.slice(0,300),steps:[],status:'المنسّق بيقسّم الطلب…',live:true,updated:''};
+ tboardState=board;tboardSave();
+ function sync(){board.updated=new Date().toISOString();tboardSave();}
+ setBar('المنسّق بيقسّم الطلب…');
+ function emit(ev,p){
+  if(ev==='plan'){
+   board.steps=p.plan.map(function(s){return {name:s.name,task:String(s.task).slice(0,120),status:'waiting'};});
+   board.status=p.planFrom==='fallback'?'خطة احتياطية':'الخطة جاهزة';
+   setBar(p.planFrom==='fallback'?'المنسّق ما ردّش بخطة واضحة، فاستخدمنا خطة احتياطية.':'الخطة جاهزة: '+p.plan.length+' خطوات، الأعضاء بيشتغلوا واحد ورا التاني.');
+   var lines=p.plan.map(function(s,i){return (i+1)+'. '+s.name+': '+s.task;}).join('\n');
+   add(byId('coord')||TEAM_HEAD,(p.planFrom==='fallback'?'خطة احتياطية (المنسّق ما ردّش بخطة واضحة):\n':'الخطة:\n')+lines,'team-plan','المنسّق');
+   sync();}
+  else if(ev==='step'){
+   var bs=board.steps[p.idx];if(bs)bs.status=p.status;
+   var m=byId(p.memberId)||TEAM_HEAD;
+   if(p.status==='running')setBar('دور '+p.name+' دلوقتي…');
+   if(p.status==='done')add(m,p.text,'team-out','السيرفر: '+((m&&m.via)||p.memberId));
+   else if(p.status==='failed'||p.status==='skipped')add(m,'ما قدرش يكمّل جزئه: '+p.error,'err','السيرفر: '+((m&&m.via)||p.memberId));
+   sync();}
+  else if(ev==='review'){
+   var rm=byId(p.id)||TEAM_HEAD;
+   if(p.status==='done')add(rm,p.text,'team-out','مراجعة');
+   else if(p.status!=='stopped')add(rm,'ما قدرش يراجع: '+p.error,'err','مراجعة');
+   sync();}
+  else if(ev==='final'){
+   if(p.finalRaw)add(TEAM_FINAL_HEAD,'الدمج ما اشتغلش، فدي ردود الأعضاء كما هي:\n\n'+p.final,'team-out','بدون دمج');
+   else add(TEAM_FINAL_HEAD,p.final,'team-final','الرد النهائي');
+   down();}
+  else if(ev==='done'){
+   stopBtn.style.display='none';
+   var msg={ok:'الفريق خلّص.',partial:'الفريق خلّص، بس الدمج ما اشتغلش فاتعرضت الردود كما هي.',failed:'الفريق ما قدرش يكمّل: '+(p.error||'كل الأعضاء فشلوا في ردّهم')+'. جرّب تاني بعد شوية.',stopped:'وقّفت الفريق بطلبك. اللي اتردّ لحد دلوقتي فوق.'}[p.status]||'';
+   setBar(msg);
+   if(p.steps.length)add(TEAM_HEAD,'مين عمل إيه:\n'+teamWhoList(p),'team-plan','قايمة');
+   board.status=msg;board.live=false;
+   if(p.status==='failed')add(null,msg,'err','');
+   sync();down();}}
+ var dep={fetch:function(u,o){return fetch(u,o);},relay:RELAY,
+  setTimeout:function(f,ms){return setTimeout(f,ms);},clearTimeout:function(h){clearTimeout(h);},
+  AbortController:(typeof AbortController!=='undefined')?AbortController:null,timeoutMs:TEAM_TIMEOUT};
+ return runTeamCore(task,MEMBERS,dep,emit,ctl).then(function(){stopBtn.style.display='none';},function(){
+  stopBtn.style.display='none';setBar('حصل خطأ غير متوقع، وقف الفريق.');});}
 function submitText(t){
  add({name:'أحمد',role:'المدير',dept:'الرئيس التنفيذي'},t,'me');
+ var tt=teamTaskOf(t);
+ if(tt!==null){
+  if(!tt){add(null,'اكتب المهمة بعد /فريق، مثلا: /فريق اعمل صفحة تعريف بالفريق.','sys');return Promise.resolve();}
+  return teamRun(tt);}
  var wantsReal=/^@?(إنستنكت|انستنكت|instinct)/.test(t)||/أدوات جيت هاب/.test(t);
  if(wantsReal){askReal(t,/أدوات جيت هاب/.test(t)?'gh-tools':'instinct');busy=false;flushNext();return Promise.resolve();}
  /* هايڤ: نفس القناة الحقيقية، والـASK لازم يحتوي @هايڤ عشان الردّاد يلقطه */
@@ -298,6 +546,13 @@ document.getElementById('composer').addEventListener('submit',function(e){e.prev
  busy=true;
  Promise.resolve(submitText(t)).then(function(){busy=false;flushNext();},function(){busy=false;flushNext();});});
 
+/* ---------- وضع الفريق: زرار الكتابة، واللوحة ---------- */
+document.getElementById('teamBtn').addEventListener('click',function(){var inp=document.getElementById('input');inp.value='/فريق ';inp.focus();});
+document.getElementById('tbclear').addEventListener('click',function(){tboardState=null;tboardSave();});
+tboardState=tboardLoad();
+if(tboardState&&tboardState.live){tboardState.live=false;tboardState.status='وقف قبل ما يخلص (الصفحة اتقفلت)';tboardState.steps=(tboardState.steps||[]).map(function(x){if(x.status==='running'||x.status==='waiting')x.status='stopped';return x;});}
+tboardRender();
+
 /* ---------- بلّغ عن مشكلة ---------- */
 (function(){var a=document.getElementById('report');
  function build(){var last=(document.querySelector('.msg.me div:last-child')||{}).textContent||'';
@@ -310,7 +565,7 @@ document.getElementById('composer').addEventListener('submit',function(e){e.prev
  function sync(){var kb=Math.round(window.innerHeight-vv.height-(vv.offsetTop||0));
   document.documentElement.style.setProperty('--kb',(kb>60?kb:0)+'px');}
  vv.addEventListener('resize',sync);vv.addEventListener('scroll',sync);addEventListener('resize',sync);sync();})();
-add(null,'مشكاة الجديدة: غرفة واحدة سريعة، موسى بينسّق ويراجع ويشتغل بنفسه، وكل عضو يرد ويتفاعل ويتعاون مع رؤساء الأقسام.','sys');
+add(null,'مشكاة الجديدة: غرفة واحدة سريعة، موسى بينسّق ويراجع ويشتغل بنفسه، وكل عضو يرد ويتفاعل ويتعاون مع رؤساء الأقسام. لو عايز الفريق يشتغل على مهمة: اكتب /فريق وبعدها المهمة.','sys');
 
 /* ---------- تطبيق قابل للتثبيت (PWA) ---------- */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){
