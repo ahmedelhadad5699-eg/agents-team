@@ -149,21 +149,27 @@
 
     poll: function () {
       var self = this;
-      return fetch(A.RELAY + '/q/events?since=' + this.seq).then(function (r) {
-        if (r.status === 403) {
-          var healed = false;
-          try {
-            if (localStorage.getItem('mt_user') && !sessionStorage.getItem('mt_healed')) {
-              localStorage.removeItem('mt_user');
-              sessionStorage.setItem('mt_healed', '1');
-              healed = true;
-            }
-          } catch (e) {}
-          if (healed) {
+      var healOnce = function () {
+        try {
+          if (localStorage.getItem('mt_user') && !sessionStorage.getItem('mt_healed')) {
+            localStorage.removeItem('mt_user');
+            sessionStorage.setItem('mt_healed', '1');
             self.emit({ type:'note', text:'كان فيه جلسة قديمة مش مسموح لها بالغرفة دي — اتنضفت، وبعيد التحميل كزائر.', meta:{ kind:'route' } });
+            setTimeout(function () { location.reload(); }, 700);
+            return true;
+          }
+        } catch (e) {}
+        return false;
+      };
+      return fetch(A.RELAY + '/q/events?since=' + this.seq).catch(function (err) {
+        /* الطلب نفسه اتقطع (توكن قديم بيمنع الـCORS): ننضف ونعيد التحميل مرة واحدة */
+        if (healOnce()) return { status: 403, json: function () { return { __locked: true }; } };
+        throw err;
+      }).then(function (r) {
+        if (r.status === 403) {
+          if (healOnce()) {
             if (self.timer) { clearTimeout(self.timer); self.timer = null; }
             self.polling = false;
-            setTimeout(function () { location.reload(); }, 700);
             return { __locked:true };
           }
           if (!self.locked) { self.locked = true; self.emit({ type:'note', text:'الغرفة دي مش متاحة للحساب الحالي. جرّب تعيد تحميل الصفحة.', meta:{ kind:'locked' } }); }
