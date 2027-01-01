@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مشكاة — المحادثة على جيت هاب</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b1020;--bg2:#121933;--line:#1e2a4a;--txt:#e6ebff;--dim:#8b98c4;--teal:#4fd1c5}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:Cairo,system-ui,sans-serif;display:flex;flex-direction:column;min-height:100vh}
+  header{padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+  h1{margin:0;font-size:19px;font-weight:800}
+  header p{margin:4px 0 0;font-size:12.5px;color:var(--dim)}
+  header a{color:var(--teal);text-decoration:none}
+  #log{flex:1;padding:14px 16px 120px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+  .m{max-width:78%;border-radius:14px;padding:9px 12px;font-size:14px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+  .m.user{align-self:flex-start;background:linear-gradient(180deg,#1f4568,#17334f)}
+  .m.bot{align-self:flex-end;background:#151d33;border:1px solid var(--line)}
+  .m .who{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
+  .m a{color:var(--teal)}
+  form{position:fixed;inset-inline:0;bottom:0;display:flex;gap:8px;padding:10px 12px;background:#0c1226;border-top:1px solid var(--line)}
+  textarea{flex:1;resize:none;min-height:46px;max-height:120px;padding:11px 13px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);color:var(--txt);font:inherit;font-size:15px;outline:none}
+  button{min-width:44px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--teal);background:var(--teal);color:#06231f;font:inherit;font-weight:700;cursor:pointer}
+  button:disabled{opacity:.5}
+  .note{margin:0 16px 12px;padding:10px 12px;border:1px solid #6b4b1f;border-radius:12px;background:#1c1a12;color:#f0b866;font-size:12.5px}
+  .note input{width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);font:inherit;font-size:13px}
+  .ok{color:var(--teal)}
+</style>
+</head>
+<body>
+<header>
+  <h1>مشكاة — المحادثة على حسابك في جيت هاب</h1>
+  <p>الرسايل بتتخزن في Issue رقم ١ في ريبو <a href="https://github.com/ahmedelhadad5699-eg/mishkat/issues/1" target="_blank" rel="noopener">mishkat</a>. القراءة مفتوحة للكل من غير تسجيل، والكتابة محتاجة توكن جيت هاب بتاعك — بيتخزن في المتصفح ده بس.</p>
+</header>
+
+<div id="note" class="note" hidden>
+  عشان تبعت رسالة، الصق توكن جيت هاب (fine-grained, صلاحية Issues: write على ريبو mishkat بس). التوكن بيتخزن في متصفحك لوحده ومش بيتبعت لأي حد غير جيت هاب.
+  <input id="tok" type="password" placeholder="github_pat_…" autocomplete="off">
+  <div style="margin-top:8px;display:flex;gap:8px"><button id="saveTok" type="button">احفظ التوكن</button><span id="tokState" style="align-self:center;font-size:12px"></span></div>
+</div>
+
+<div id="log"></div>
+
+<form id="f">
+  <textarea id="inp" placeholder="اكتب رسالتك…" rows="1"></textarea>
+  <button id="send" type="submit">ابعت</button>
+</form>
+
+<script>
+(function () {
+  var OWNER='ahmedelhadad5699-eg', REPO='mishkat', NUM=1;
+  var API='https://api.github.com/repos/'+OWNER+'/'+REPO+'/issues/'+NUM;
+  var log=document.getElementById('log'), inp=document.getElementById('inp'), send=document.getElementById('send');
+  var note=document.getElementById('note'), tokInput=document.getElementById('tok'), tokState=document.getElementById('tokState');
+  var KEY='mishkat_gh_token';
+
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function linkify(s){ return esc(s).replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
+  function when(iso){ try { return new Date(iso).toLocaleString('ar-EG',{hour:'2-digit',minute:'2-digit',day:'2-digit',month:'2-digit'}); } catch(e){ return ''; } }
+
+  function add(kind, who, text, iso){
+    var el=document.createElement('div');
+    el.className='m '+kind;
+    el.innerHTML='<span class="who">'+esc(who)+(iso?' · '+esc(when(iso)):'')+'</span>'+linkify(text);
+    log.appendChild(el);
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  function token(){ try { return localStorage.getItem(KEY)||''; } catch(e){ return ''; } }
+  function setTok(t){ try { localStorage.setItem(KEY,t); } catch(e){} }
+
+  function load(){
+    log.innerHTML='<div class="m bot">بجيب الرسايل من جيت هاب…</div>';
+    fetch(API+'/comments?per_page=100', { headers:{ 'Accept':'application/vnd.github+json' } })
+      .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+      .then(function(list){
+        log.innerHTML='';
+        fetch(API, { headers:{ 'Accept':'application/vnd.github+json' } }).then(function(r){ return r.json(); }).then(function(iss){
+          if (iss && iss.body) add('bot', 'الموضوع', iss.body, iss.created_at);
+        }).catch(function(){});
+        if (!list.length) add('bot','—','مفيش رسايل لسه.');
+        list.forEach(function(c){ add('user', (c.user&&c.user.login)||'عضو', c.body, c.created_at); });
+      })
+      .catch(function(e){
+        log.innerHTML='';
+        add('bot','—','مش قادر أقرا من جيت هاب: '+e.message);
+      });
+  }
+
+  function refreshTokenUI(){
+    var t=token();
+    note.hidden = !!t;
+    tokState.textContent = t ? 'التوكن محفوظ على الجهاز ده ✓' : '';
+    send.disabled = !t;
+  }
+
+  document.getElementById('saveTok').addEventListener('click', function(){
+    var v=(tokInput.value||'').trim();
+    if(!v) return;
+    setTok(v); tokInput.value=''; refreshTokenUI();
+  });
+
+  document.getElementById('f').addEventListener('submit', function(e){
+    e.preventDefault();
+    var text=(inp.value||'').trim(); if(!text) return;
+    var t=token(); if(!t){ note.hidden=false; return; }
+    send.disabled=true;
+    fetch(API+'/comments', {
+      method:'POST',
+      headers:{ 'Accept':'application/vnd.github+json', 'Authorization':'Bearer '+t, 'content-type':'application/json' },
+      body: JSON.stringify({ body:text })
+    }).then(function(r){
+      if(!r.ok) return r.text().then(function(x){ throw new Error('HTTP '+r.status+' — '+x.slice(0,120)); });
+      inp.value=''; inp.style.height='auto'; load();
+    }).catch(function(err){
+      add('bot','—','الرسالة ما اتبعتتش: '+err.message);
+    }).then(function(){ send.disabled=false; });
+  });
+
+  refreshTokenUI();
+  load();
+  setInterval(load, 20000);
+})();
+</script>
+</body>
+</html>
