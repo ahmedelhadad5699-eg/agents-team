@@ -248,6 +248,25 @@ html,body{overflow-x:clip}
 .msg .body,.chip,.art-chip{overflow-wrap:anywhere;word-break:break-word}
 .roster,.members{min-width:0}
 
+/* ---------- بند «واجهة أندرويد»: كلام أكبر، لمس أسهل، صفوف أكفأ ---------- */
+@media (max-width:520px){
+  body{font-size:16px}
+  .who h1{font-size:22px}
+  .who p{font-size:13px}
+  /* الأعضاء: عمودين بدل صف لكل عضو — يوفر نصف الطول ويسهّل اللمس */
+  .roster{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 12px 12px}
+  .roster .grp{grid-column:1 / -1}
+  .chip{min-height:44px;padding:8px 10px;font-size:13px;border-radius:14px}
+  .chip .nm{max-width:none}
+  .chip small{display:none}          /* الدور بيظهر جوّه الغرفة، مش في القايمة */
+  .msg{font-size:15.5px;line-height:1.65}
+  .msg .body{overflow-wrap:anywhere}
+  .tab{min-height:44px}
+  textarea#input{font-size:16px}      /* يمنع تكبير iOS/أندرويد التلقائي */
+}
+/* تباين أعلى للنص الثانوي */
+:root{--dim:#9aa6cd}
+
 </style>
 </head>
 <body>
