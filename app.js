@@ -743,6 +743,45 @@
   R.onDriver = setDriver;
   R.onState = function (st) { renderPlan(); renderArts(); };
   modeUI();
+
+  /* ---------- رسائل موسى + تفعيل الفريق ---------- */
+  var mousaSeen = {};
+  function renderMousa(m) {
+    if (!m || !m.id || mousaSeen[m.id]) return;
+    mousaSeen[m.id] = true;
+    var el = document.createElement('div');
+    el.className = 'msg agent mousa-msg';
+    el.innerHTML = '<div class="head"><span class="hcol"><b>موسى</b><span class="who-role">نائب الرئيس للعمليات والتطوير</span></span><span class="via">تنسيق</span></div>' +
+      '<div class="body">' + esc(m.text) + '</div><div class="status"><span>' + fmtTime(m.ts) + '</span><span class="st ok">وصل ✓</span></div>';
+    roomEl.appendChild(el);
+  }
+  function loadMousaFeed() {
+    fetch('./mousa-outbox.json?ts=' + Date.now()).then(function (r) { return r.json(); }).then(function (list) {
+      (list || []).slice().sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); }).forEach(renderMousa);
+    }).catch(function () {});
+  }
+  loadMousaFeed();
+  setInterval(function () { if (!document.hidden) loadMousaFeed(); }, 60000);
+  (function () {
+    var btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'pill'; btn.textContent = 'فعّل الفريق الآن';
+    btn.style.cssText = 'margin:6px 14px;min-height:44px';
+    roomEl.parentNode.insertBefore(btn, roomEl);
+    btn.addEventListener('click', function () {
+      btn.disabled = true; btn.textContent = 'الفريق بيرد…';
+      var task = 'انت عضو في فريق مشكاة. موسى نائب الرئيس بيطلب: فكّر وجهّز ردك بنفسك، ورد بسرعة بجملة أو جملتين: حتة واحدة هتنفذها بنفسك النهاردة لتطوير المنصة، وازاي هتتعاون فيها مع رئيس قسمك أو قسم تاني. مخرج واضح لا كلام عام.';
+      var heads = ['nv-ultra', 'groq', 'or-glm', 'nv-inkling-mini'];
+      Promise.all(heads.map(function (id) {
+        renderEvent({ type:'thinking', member:id, meta:{ via:'السيرفر' } });
+        return fetch(A.RELAY + '/chat', { method:'POST', headers:{ 'content-type':'application/json' },
+          body: JSON.stringify({ provider:id, messages:[{ role:'user', content:task }] }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) { renderEvent({ type:'agent', member:id, text:(j && j.text) || 'مفيش رد وصل.', ts:Date.now(), meta:{ via:'السيرفر', ms:j && j.ms } }); })
+          .catch(function () { renderEvent({ type:'note', warn:true, text:'عضو السيرفر ما ردش دلوقتي.', meta:{ kind:'fail' } }); });
+      })).then(function () { btn.disabled = false; btn.textContent = 'فعّل الفريق الآن'; });
+    });
+  })();
+
   renderEvent({ type:'note', text:'الغرفة دي فيها وكلاء حقيقيين. كل رد جاي من شات الوكيل نفسه، ومفيش رد بيتولّد هنا.' });
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(function () {});
