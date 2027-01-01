@@ -81,7 +81,7 @@ export class Room {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.db = { seq:0, events:[], jobs:[], memory:[], artifacts:[], keys:{}, driver:{ last:0, note:'' } };
+    this.db = { seq:0, events:[], jobs:[], memory:[], artifacts:[], keys:{}, driver:{ last:0, note:'' }, users:{}, invites:{}, audit:[] };
     this.ready = null;
   }
   async load() {
@@ -151,6 +151,48 @@ export class Room {
       const j = this.db.jobs.find((x) => x.id === id);
       if (!j) return json({ error:{ code:'not_found' } }, 404);
       return json({ job:this.jobView(j), artifacts:this.db.artifacts.filter((a) => a.job === id) });
+    }
+
+    /* ---------- مستخدمين وصلاحيات ---------- */
+    if (p === '/invite') {
+      if (req.method !== 'POST') return json({ error:{ code:'method' } }, 405);
+      const b = await req.json().catch(() => ({}));
+      const code = 'inv-' + Math.random().toString(36).slice(2, 8);
+      const inv = {
+        code: code,
+        name: String(b.name || 'ضيف').slice(0, 40),
+        role: String(b.role || 'viewer').slice(0, 20),
+        rooms: Array.isArray(b.rooms) ? b.rooms.map((r) => String(r).slice(0, 20)) : ['all'],
+        canSend: !!b.canSend,
+        members: Array.isArray(b.members) ? b.members.map((m) => String(m).slice(0, 30)) : [],
+        ts: now
+      };
+      this.db.invites[code] = inv;
+      this.db.audit.push({ ts:now, who:'owner', what:'invite', detail:code + ' ' + inv.role + ' ' + inv.rooms.join(',') + (inv.canSend ? ' send' : ' read-only') });
+      this.db.audit = this.db.audit.slice(-200);
+      await this.save();
+      return json({ ok:true, invite:inv });
+    }
+    if (p === '/join') {
+      if (req.method !== 'POST') return json({ error:{ code:'method' } }, 405);
+      const b = await req.json().catch(() => ({}));
+      const inv = this.db.invites[String(b.code || '')];
+      if (!inv) return json({ error:{ code:'bad_invite', message:'كود الدعوة غلط أو اتستخدم' } }, 403);
+      const token = 'u-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+      this.db.users[token] = { token:token, name:inv.name, role:inv.role, rooms:inv.rooms, canSend:inv.canSend, members:inv.members, ts:now };
+      delete this.db.invites[inv.code];
+      this.db.audit.push({ ts:now, who:inv.name, what:'join', detail:inv.role + ' ' + inv.rooms.join(',') });
+      this.db.audit = this.db.audit.slice(-200);
+      await this.save();
+      return json({ ok:true, token:token, name:inv.name, rooms:inv.rooms, canSend:inv.canSend });
+    }
+    if (p === '/audit') {
+      return json({ count:this.db.audit.length, audit:this.db.audit.slice(-50) });
+    }
+    if (p === '/whoami') {
+      const t = req.headers.get('x-user') || '';
+      const u = this.db.users[t];
+      return json({ user: u ? { name:u.name, role:u.role, rooms:u.rooms, canSend:u.canSend } : null });
     }
 
     if (p === '/key') {
@@ -622,6 +664,24 @@ export default {
       const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys', '/q/send'];
       if (driverOnly.indexOf(url.pathname) >= 0) {
         if (!(await driverOk(req, env))) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
+      }
+      /* صلاحيات المستخدم: أي طلب معاه x-user بيتحقق من الغرفة ومن حق الإرسال على السيرفر */
+      const userTok = req.headers.get('x-user') || '';
+      if (userTok && sub !== '/join' && sub !== '/whoami') {
+        let u = null;
+        try {
+          const wr = await stub.fetch(new Request('https://do/whoami', { headers:{ 'x-user':userTok } }));
+          u = (await wr.json()).user;
+        } catch (e) {}
+        if (!u) return fail('bad_user', 'توكن المستخدم غلط', 403, origin);
+        const roomKey = roomName === 'team' ? 'all' : roomName.replace('room-', '');
+        if (u.rooms.indexOf('all') < 0 && u.rooms.indexOf(roomKey) < 0) {
+          try { await stub.fetch(new Request('https://do/event', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({ type:'note', text:'محاولة دخول مرفوضة: ' + u.name + ' على غرفة ' + roomKey, meta:{ kind:'fail' } }) })); } catch (e) {}
+          return fail('forbidden_room', 'مش مسموح لك تدخل الغرفة دي', 403, origin);
+        }
+        if (sub === '/send' && req.method === 'POST' && !u.canSend) {
+          return fail('read_only', 'صلاحيتك قراءة فقط', 403, origin);
+        }
       }
       if (sub === '/send' && limited(ip, 20)) return fail('rate_limited', 'طلبات كتير', 429, origin);
       if (sub === '/send' && req.method === 'POST') {
