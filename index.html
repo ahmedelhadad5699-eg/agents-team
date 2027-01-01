@@ -45,6 +45,7 @@ body{
   border-radius:12px;padding:6px 10px;font-size:12.5px;color:var(--txt);white-space:nowrap;
 }
 .chip small{color:var(--dim);font-size:11px}
+.chip em.slow{font-style:normal;font-size:10px;color:#f0b866;border:1px solid #6b4b1f;border-radius:6px;padding:0 4px;margin:0 3px}
 .chip .dot{width:7px;height:7px;box-shadow:none}
 .chip.dim{opacity:.55}
 
@@ -157,6 +158,13 @@ body{
 .chip.srv{border-color:#2f5d47}
 .chip.srv .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(104,211,145,.18)}
 
+/* تجميع الفريق بالمزوّد */
+.grp{display:inline-block;font-size:10px;color:var(--dim);border:1px dashed #26335a;border-radius:8px;padding:2px 6px;margin:4px 4px 0 0;vertical-align:middle}
+.skip{margin:8px 0 0;font-size:11px;color:var(--dim)}
+.skip summary{cursor:pointer}
+.skip ul{margin:6px 0 0;padding-inline-start:18px}
+.skip li{margin:2px 0}
+
 </style>
 </head>
 <body>
@@ -251,24 +259,36 @@ body{
     { id:'manus',    name:'Manus',    site:'manus.im',          role:'مهام طويلة على الويب',
       caps:{ execute:5, research:3, plan:3 } },
     /* دول فوريين: بيتكلموا من السيرفر بمفتاح على الريلاي، من غير متصفح */
-    { id:'nv-nemotron', name:'Nemotron', site:'integrate.api.nvidia.com', role:'ردّ سريع ومساعد عام',
+    { id:'nv-nemotron', name:'Nemotron 3.5 Lightning', site:'integrate.api.nvidia.com', role:'ردّ سريع ومساعد عام', group:'NVIDIA',
       caps:{ general:5, code:4, plan:4, summarize:4, write:3, research:3, translate:2 } },
-    { id:'nv-kimi',  name:'Kimi (NVIDIA)', site:'integrate.api.nvidia.com', role:'قراءة الطويل وتلخيصه',
-      caps:{ summarize:5, research:4, write:4, general:3, code:3, plan:3, translate:2 } },
-    { id:'nv-qwen',  name:'Qwen (NVIDIA)', site:'integrate.api.nvidia.com', role:'الترجمة',
+    { id:'nv-ultra', name:'Nemotron 3 Ultra', site:'integrate.api.nvidia.com', role:'تحليل عميق', group:'NVIDIA',
+      caps:{ research:5, plan:5, general:4, summarize:4, code:3, write:3, translate:2 } },
+    { id:'nv-nano', name:'Nemotron Nano Omni', site:'integrate.api.nvidia.com', role:'تفكير سريع', group:'NVIDIA',
+      caps:{ general:4, code:4, summarize:4, plan:3, research:3, write:3, translate:3 } },
+    { id:'nv-super-vl', name:'Nemotron Super VL', site:'integrate.api.nvidia.com', role:'صور وتحليل بصري', group:'NVIDIA',
+      caps:{ research:4, summarize:4, general:3, code:3, write:3, plan:3, translate:3 } },
+    { id:'nv-qwen',  name:'Qwen4 35B', site:'integrate.api.nvidia.com', role:'الترجمة', group:'NVIDIA',
       caps:{ translate:5, write:4, general:3, summarize:3, code:3, plan:2, research:2 } },
-    { id:'nv-glm',   name:'GLM (NVIDIA)', site:'integrate.api.nvidia.com', role:'الكتابة بالعربي',
-      caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } },
-    { id:'groq-qwen', name:'Qwen (Groq)', site:'api.groq.com', role:'الترجمة',
+    { id:'nv-laguna', name:'Laguna XS', site:'integrate.api.nvidia.com', role:'كود قصير وسريع', group:'NVIDIA',
+      caps:{ code:5, general:3, plan:3, summarize:3, write:3, research:2, translate:2 } },
+    { id:'nv-inkling-mini', name:'Inkling 2 Mini', site:'integrate.api.nvidia.com', role:'كلام عام خفيف', group:'NVIDIA',
+      caps:{ general:4, summarize:3, write:3, translate:3, plan:3, code:3, research:3 } },
+    { id:'nv-inkling-small', name:'Inkling 2 Small', site:'integrate.api.nvidia.com', role:'كلام عام خفيف', group:'NVIDIA',
+      caps:{ general:4, summarize:3, write:3, translate:3, plan:3, code:3, research:3 } },
+    { id:'groq-qwen', name:'Qwen (Groq)', site:'api.groq.com', role:'الترجمة', group:'Groq',
       caps:{ translate:5, write:4, general:3, summarize:3, code:3, plan:2, research:2 } },
-    { id:'groq-allam', name:'ALLaM (Groq)', site:'api.groq.com', role:'الكتابة بالعربي',
+    { id:'groq-allam', name:'ALLaM (Groq)', site:'api.groq.com', role:'الكتابة بالعربي', group:'Groq',
       caps:{ write:5, translate:4, general:3, summarize:3, plan:2, research:2, code:2 } },
-    { id:'or-glm', name:'GLM (OpenRouter)', site:'openrouter.ai', role:'الكتابة بالعربي',
+    { id:'or-glm', name:'GLM (OpenRouter)', site:'openrouter.ai', role:'الكتابة بالعربي', group:'OpenRouter',
       caps:{ write:5, translate:4, general:3, summarize:3, plan:3, research:3, code:3 } },
-    { id:'or-ultra', name:'Nemotron Ultra', site:'openrouter.ai', role:'تحليل عميق',
+    { id:'or-ultra', name:'Nemotron Ultra', site:'openrouter.ai', role:'تحليل عميق', group:'OpenRouter',
       caps:{ research:5, summarize:5, plan:4, general:4, code:3, write:3, translate:2 } },
-    { id:'open-free', name:'سحابة مفتوحة', site:'text.pollinations.ai', role:'ردّ سريع من غير حساب',
-      caps:{ general:4, write:3, summarize:3, plan:3, code:3, research:2, translate:2 } }
+    { id:'open-free', name:'سحابة مفتوحة', site:'text.pollinations.ai', role:'ردّ سريع من غير حساب', group:'مجاني',
+      caps:{ general:4, write:3, summarize:3, plan:3, code:3, research:2, translate:2 } },
+    /* إنستنكت: مشارك كامل في الغرفة. بيعمل الشغل اللي محتاج أدوات حقيقية (ملفات، متصفح، جيت هاب، درايف، صوت).
+       ردوده بتيجي من إنستنكت نفسه — أبطأ من الفوريين، ومش بيدّعي إنه مزوّد موديل. */
+    { id:'instinct', name:'إنستنكت', site:'instinct', role:'الأدوات الحقيقية: ملفات ومتصفح وجيت هاب ودرايف وصوت',
+      slower:true, caps:{ execute:5, code:4, research:4, plan:4, general:3, write:3, summarize:3, translate:2 } }
   ];
 
   /* حالة تسجيل الدخول على موقع كل وكيل، متأكدة من المتصفح: in = داخل بحسابه، guest = شات من غير حساب، out = محتاج تسجيل دخول */
@@ -282,9 +302,10 @@ body{
     claude:'verify',  /* داخل، بس الردود موقوفة لحد توثيق الهوية */
     coze:'unknown',   /* الصفحة مش بتحمّل من هنا */
     manus:'out',      /* محتاج تسجيل دخول */
-    'nv-nemotron':'key', 'nv-kimi':'key', 'nv-qwen':'key', 'nv-glm':'key',
+    'nv-nemotron':'key', 'nv-ultra':'key', 'nv-nano':'key', 'nv-super-vl':'key', 'nv-qwen':'key', 'nv-laguna':'key', 'nv-inkling-mini':'key', 'nv-inkling-small':'key',
     'groq-qwen':'key', 'groq-allam':'key', 'or-glm':'key', 'or-ultra':'key',
-    'open-free':'in'
+    'open-free':'in',
+    'instinct':'agent'
   };
   MEMBERS.forEach(function (m) { m.login = LOGIN[m.id] || 'out'; });
 
@@ -297,8 +318,26 @@ body{
     glm:['glm','z.ai','zed','جي ال ام'],
     claude:['claude','كلود'],
     coze:['coze','كوز'],
-    manus:['manus','مانوس']
+    manus:['manus','مانوس'],
+    instinct:['انستنكت','إنستنكت','instinct','انستنكت انت','انت كمان']
   };
+
+  /* موديلات NVIDIA اللي في الكتالوج ومش بتشتغل لحسابه — مكتوبة في الغرفة بالسبب، مش مخفية */
+  var SKIPPED = [
+    { name:'Kimi K3.1 Pro', why:'في الكتالوج بس مردش في 50 ثانية' },
+    { name:'GLM 5.3 Flash', why:'في الكتالوج بس مردش في 50 ثانية' },
+    { name:'MiniMax M3.1 Flash', why:'في الكتالوج بس مردش في 50 ثانية' },
+    { name:'Nemotron 3.5 Bolt E4B', why:'في الكتالوج بس مردش في 50 ثانية' },
+    { name:'Riva Translate 4B', why:'في الكتالوج بس مردش في 50 ثانية' },
+    { name:'Step 5 Preview', why:'في الكتالوج بس مردش في 50 ثانية' },
+    { name:'Gemma 3 12B / 4B', why:'مش متاح على حسابه (404)' },
+    { name:'Cosmos Reason2 8B', why:'مش متاح على حسابه (404)' },
+    { name:'Nemotron Decision 8B', why:'مش متاح على حسابه (404)' },
+    { name:'Perplexity Decider', why:'مش متاح على حسابه (404)' },
+    { name:'StarCoder2 15B', why:'مش متاح على حسابه (404)' },
+    { name:'Ising Calibration', why:'مش موديل كلام (400)' },
+    { name:'Embeddings / Guards / CLIP', why:'مش موديلات كلام: تضمين وتصنيف وحماية' }
+  ];
 
   var CAP_LABEL = {
     code:'برمجة', research:'بحث ومعلومات', write:'كتابة وصياغة', translate:'ترجمة',
@@ -306,13 +345,13 @@ body{
   };
 
   var ORDER = {
-    code:      ['nv-nemotron','deepseek','chatgpt','claude','gemini','glm','kimi','qwen'],
-    research:  ['gemini','or-ultra','nv-kimi','kimi','claude','chatgpt','glm','deepseek'],
-    write:     ['or-glm','nv-glm','groq-allam','glm','chatgpt','nv-kimi','kimi','claude','gemini','qwen','deepseek'],
+    code:      ['nv-laguna','nv-nemotron','deepseek','chatgpt','claude','gemini','glm','kimi','qwen'],
+    research:  ['gemini','nv-ultra','or-ultra','nv-super-vl','kimi','claude','chatgpt','glm','deepseek'],
+    write:     ['or-glm','groq-allam','glm','chatgpt','nv-qwen','kimi','claude','gemini','qwen','deepseek'],
     translate: ['nv-qwen','groq-qwen','qwen','glm','claude','gemini','chatgpt','kimi'],
-    summarize: ['nv-kimi','kimi','gemini','claude','chatgpt','glm','deepseek'],
-    plan:      ['gemini','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
-    execute:   ['coze','manus','chatgpt','gemini'],
+    summarize: ['kimi','gemini','nv-super-vl','claude','chatgpt','glm','deepseek'],
+    plan:      ['gemini','nv-ultra','nv-nemotron','chatgpt','deepseek','claude','glm','kimi'],
+    execute:   ['instinct','coze','manus','chatgpt','gemini'],
     general:   ['nv-nemotron','chatgpt','gemini','glm','deepseek','kimi','claude','qwen','open-free']
   };
 
@@ -460,7 +499,7 @@ body{
   /* ---------- خطة الشغل: أكتر من وكيل على نفس الطلب ---------- */
   function usable(id) {
     var m = memberById(id);
-    return !!m && (m.login === 'in' || m.login === 'guest');
+    return !!m && (m.login === 'in' || m.login === 'guest' || m.login === 'agent');
   }
   function pick(cap, exclude) {
     var order = ORDER[cap] || ORDER.general;
@@ -482,7 +521,7 @@ body{
       steps.push({ id:'s1', member:a, title:'يدوّر ويجيب المادة', kind:'work', group:1 });
       steps.push({ id:'s2', member:b, title:'يدوّر من ناحية تانية (بالتوازي)', kind:'work', group:1 });
       steps.push({ id:'s3', member:a, title:'يجمع الاتنين في جواب واحد', kind:'merge', group:2 });
-      var rev1 = pick('research', [a, b]) || 'gemini';
+      var rev1 = 'instinct'; /* إنستنكت بيراجع بمصادر وأدوات حقيقية */
       steps.push({ id:'s4', member:rev1, title:'يراجع ويصحّح', kind:'review', group:3 });
     } else {
       var second = pick(r.capability === 'code' ? 'code' : (r.capability === 'write' ? 'write' : r.capability), [r.primary]) || pick('general', [r.primary]);
@@ -496,7 +535,7 @@ body{
 
   global.Agents = {
     RELAY: RELAY, MEMBERS: MEMBERS, CAP_LABEL: CAP_LABEL, ORDER: ORDER,
-    norm: norm, memberById: memberById, route: route, parseProtocol: parseProtocol,
+    SKIPPED: SKIPPED, norm: norm, memberById: memberById, route: route, parseProtocol: parseProtocol,
     systemFor: systemFor, errText: errText, rosterLine: rosterLine,
     planFor: planFor, usable: usable, pick: pick
   };
@@ -865,6 +904,7 @@ body{
     else if (m.login === 'verify') base = { ready:false, text:'مسجل دخول — محتاج توثيق هوية' };
     else if (m.login === 'unknown') base = { ready:false, text:'مش عارف حالته' };
     else if (m.login === 'guest') base = { ready:true, text:'شغال كزائر' };
+    else if (m.login === 'agent') base = { ready:true, text:'إنستنكت نفسه — أبطأ من الفوريين' };
     else base = { ready:true, text:'متوصل بحسابه' };
     if (!driver.online) { base.waiting = true; base.text += ' · المتصفح مش متوصل'; }
     return base;
@@ -872,9 +912,25 @@ body{
   function chipFor(m) {
     var st = stateOf(m);
     return '<div class="chip' + (st.ready ? '' : ' dim') + (st.server ? ' srv' : '') + '"><span class="dot ' + (st.ready && !st.waiting ? 'on' : 'off') + '"></span>' +
-      esc(m.name) + ' <small>' + esc(m.role) + '</small></div>';
+      esc(m.name) + (m.slower ? ' <em class="slow">أبطأ</em>' : '') + ' <small>' + esc(m.role) + '</small></div>';
   }
-  function renderRoster() { rosterEl.innerHTML = A.MEMBERS.map(chipFor).join(''); }
+  function renderRoster() {
+    var groups = {}, order = [];
+    A.MEMBERS.forEach(function (m) {
+      var g = m.group || 'متصفح';
+      if (!groups[g]) { groups[g] = []; order.push(g); }
+      groups[g].push(m);
+    });
+    var html = order.map(function (g) {
+      return '<span class="grp">' + esc(g) + '</span>' + groups[g].map(chipFor).join('');
+    }).join('');
+    if (A.SKIPPED && A.SKIPPED.length) {
+      html += '<details class="skip"><summary>موديلات اتخطّت (' + A.SKIPPED.length + ')</summary><ul>' +
+        A.SKIPPED.map(function (x) { return '<li>' + esc(x.name) + ' — ' + esc(x.why) + '</li>'; }).join('') +
+        '</ul></details>';
+    }
+    rosterEl.innerHTML = html;
+  }
   function renderMembers() {
     memberList.innerHTML = A.MEMBERS.map(function (m) {
       var st = stateOf(m);
