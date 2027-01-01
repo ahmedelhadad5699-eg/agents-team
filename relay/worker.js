@@ -412,7 +412,13 @@ async function keyFor(env, stub, providerId) {
   if (p.key === 'NO_KEY') return 'none';
   if (env && env[p.key]) return env[p.key];
   const got = await roomFetch(stub, '/key?name=' + encodeURIComponent(p.key));
-  return (got && got.value) || null;
+  if (got && got.value) return got.value;
+  /* المفاتيح متخزنة في غرفة الفريق؛ أي غرفة تانية (الرؤساء) بتقرا منها */
+  try {
+    const teamStub = env.ROOM.get(env.ROOM.idFromName('team'));
+    const fb = await roomFetch(teamStub, '/key?name=' + encodeURIComponent(p.key));
+    return (fb && fb.value) || null;
+  } catch (e) { return null; }
 }
 
 async function serverAnswer(env, stub, providerId, system, messages) {
@@ -562,6 +568,9 @@ export default {
     const origin = req.headers.get('Origin') || '';
     const url = new URL(req.url);
     const ip = req.headers.get('cf-connecting-ip') || 'x';
+    /* غرفة الرؤساء: نفس الوركر، DO تاني. /h/q/... = غرفة الرؤساء، /q/... = الغرفة العامة */
+    let roomName = 'team';
+    if (url.pathname.indexOf('/h/') === 0) { roomName = 'heads'; url.pathname = url.pathname.slice(2); }
 
     if (req.method === 'OPTIONS') return new Response(null, { status:204, headers:corsHeaders(origin) });
 
@@ -587,7 +596,7 @@ export default {
         providers[id] = { configured: p.key === 'NO_KEY' ? true : !!(env && env[p.key]), model:p.model, kind:p.kind };
       }
       let stored = [];
-      try { stored = (await roomFetch(env.ROOM.get(env.ROOM.idFromName('team')), '/keys')).configured || []; } catch (e) {}
+      try { stored = (await roomFetch(env.ROOM.get(env.ROOM.idFromName(roomName)), '/keys')).configured || []; } catch (e) {}
       for (const id of Object.keys(providers)) {
         const p = PROVIDERS[id];
         if (stored.indexOf(p.key) >= 0) providers[id].configured = true;
@@ -597,7 +606,7 @@ export default {
 
     if (url.pathname.startsWith('/q/')) {
       const sub = url.pathname.slice(2);
-      const id = env.ROOM.idFromName('team');
+      const id = env.ROOM.idFromName(roomName);
       const stub = env.ROOM.get(id);
       const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys', '/q/send'];
       if (driverOnly.indexOf(url.pathname) >= 0) {
@@ -638,7 +647,7 @@ export default {
       try { body = await req.json(); } catch (e) { return fail('bad_json', 'الجسم مش JSON', 400, origin); }
       const p = PROVIDERS[body.provider];
       if (!p) return fail('unknown_provider', 'مفيش مزوّد بالاسم ده: ' + body.provider, 400, origin);
-      const stub0 = env.ROOM.get(env.ROOM.idFromName('team'));
+      const stub0 = env.ROOM.get(env.ROOM.idFromName(roomName));
       const key = await keyFor(env, stub0, body.provider);
       if (!key) return fail('no_key', 'مفيش مفتاح لـ ' + body.provider + ' على الريلاي', 503, origin, { provider:body.provider });
       const started = Date.now();
