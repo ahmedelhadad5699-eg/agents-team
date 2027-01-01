@@ -137,7 +137,8 @@ function askReal(text,who){
  var id='a'+Date.now().toString(36)+(++askSeq);
  var m=byId(who||'instinct')||{name:'إنستنكت',role:'الوكيل الحقيقي'};
  var el=add(m,'الطلب في الطابور للوكيل الحقيقي…','thinking','قناة الغرفة');
- pending[id]={el:el,t0:Date.now()};
+ var lim=(who==='hyv')?6:4;
+ pending[id]={el:el,t0:Date.now(),lim:lim};
  fetch(RELAY+'/q/memory',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({text:'ASK|'+id+'|'+text,source:'instinct-ask'})})
  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);pollReal();})
  .catch(function(e){el.classList.remove('thinking');el.classList.add('err');
@@ -158,8 +159,8 @@ function pollReal(){
     delete pending[mm[1]];down();
    });
    Object.keys(pending).forEach(function(k){var p=pending[k];
-    if(Date.now()-p.t0>240000){p.el.classList.remove('thinking');p.el.classList.add('err');
-     p.el.querySelector('div:last-child').textContent='الوكيل الحقيقي ما ردش في ٤ دقايق — الطلب لسه في الطابور، ومش هرد عليك بموديل تاني باسمه.';
+    if(Date.now()-p.t0>p.lim*60000){p.el.classList.remove('thinking');p.el.classList.add('err');
+     p.el.querySelector('div:last-child').textContent='الوكيل الحقيقي ما ردش في '+(p.lim===6?'٦':'٤')+' دقايق — الطلب لسه في الطابور، ومش هرد عليك بموديل تاني باسمه.';
      delete pending[k];}});
   }).catch(function(){});
  },4000);
@@ -189,6 +190,9 @@ function submitText(t){
  add({name:'أحمد',role:'المدير',dept:'الرئيس التنفيذي'},t,'me');
  var wantsReal=/^@?(إنستنكت|انستنكت|instinct)/.test(t)||/أدوات جيت هاب/.test(t);
  if(wantsReal){askReal(t,/أدوات جيت هاب/.test(t)?'gh-tools':'instinct');busy=false;flushNext();return Promise.resolve();}
+ /* هايڤ: نفس القناة الحقيقية، والـASK لازم يحتوي @هايڤ عشان الردّاد يلقطه */
+ var wantsHyv=/(^\s*|@\s*|يا\s+)(هايڤ|هايف)(?=$|[\s:،,؟?!.])/.test(t);
+ if(wantsHyv){askReal(t.indexOf('@هايڤ')>=0?t:'@هايڤ '+t,'hyv');busy=false;flushNext();return Promise.resolve();}
  var target=callee(t);
  if(target)return routeTo(target,t);
  var task='انت عضو في فريق مشكاة، وأحمد المدير طلب: '+t+'\nفكّر وجهّز ردك بنفسك ورد بسرعة وبشكل عملي، وتعاون مع الأقسام التانية لو محتاج.';
