@@ -1,13 +1,18 @@
 {
-  "name": "فريق أحمد",
-  "short_name": "فريق",
+  "name": "مشكاة — فريق نبراس",
+  "short_name": "مشكاة",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "./index.html",
+  "start_url": "./",
   "display": "standalone",
-  "background_color": "#0d1220",
-  "theme_color": "#0d1220",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
   "icons": [
-    { "src": "./assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
   ]
 }
