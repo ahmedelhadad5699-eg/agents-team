@@ -1,0 +1,71 @@
+name: mishkat-room
+
+# غرفة مشكاة على جيت هاب: الردود بتتولد هنا نفسها، من غير أي سيرفر خارجي.
+on:
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  models: read
+
+concurrency:
+  group: mishkat-room
+  cancel-in-progress: false
+
+jobs:
+  reply:
+    runs-on: ubuntu-latest
+    steps:
+      - name: رُدّ على آخر رسالة من صاحب الحساب
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number || 1 }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+
+          repo = os.environ['REPO']; issue = os.environ['ISSUE']; token = os.environ['GH_TOKEN']
+          API = f'https://api.github.com/repos/{repo}/issues/{issue}'
+          H = {'Authorization': f'Bearer {token}', 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
+
+          def call(url, data=None, headers=None):
+              req = urllib.request.Request(url, data=json.dumps(data).encode() if data else None,
+                                           headers=headers or H, method='POST' if data else 'GET')
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  return json.loads(r.read().decode())
+
+          comments = call(API + '/comments?per_page=100')
+          owner = repo.split('/')[0]
+          if not comments:
+              print('مفيش رسايل'); raise SystemExit(0)
+
+          last = comments[-1]
+          if last['user']['login'] != owner:
+              print('آخر رسالة مش من صاحب الحساب — مفيش حاجة أرد عليها'); raise SystemExit(0)
+
+          # آخر ١٢ رسالة كسياق
+          history = comments[-12:]
+          msgs = []
+          for c in history:
+              role = 'user' if c['user']['login'] == owner else 'assistant'
+              msgs.append({'role': role, 'content': (c['body'] or '')[:4000]})
+
+          system = ('انت وكيل في فريق «مشكاة». بترد بالعربي المصري، مباشر وبلا مقدمات. '
+                    'ممنوع تخترع أرقام أو مصادر. لو مش متأكد قول إنك مش متأكد. '
+                    'ممنوع تدّعي إنك عضو تاني أو تنقل كلام حد. الرد قصير ومركّز.')
+
+          body = {'model': 'openai/gpt-4o-mini', 'temperature': 0.4,
+                  'messages': [{'role': 'system', 'content': system}] + msgs}
+          out = call('https://models.github.ai/inference/chat/completions', body,
+                     {'Authorization': f'Bearer {token}', 'Content-Type': 'application/json'})
+          text = out['choices'][0]['message']['content'].strip()
+
+          call(API + '/comments', {'body': text})
+          print('اترد:', text[:120])
+          PY
