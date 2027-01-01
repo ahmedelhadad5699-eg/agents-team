@@ -18,6 +18,7 @@ const PROVIDERS = {
   qwen:     { kind:'openai', url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions', key:'DASHSCOPE_KEY', model:'qwen-plus' },
   gemini:   { kind:'gemini', key:'GEMINI_KEY', model:'gemini-2.0-flash' },
   openrouter:{ kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3.5-lightning:free' },
+  'holo':     { kind:'openai', url:'https://api.hcompany.ai/v1/chat/completions', key:'HCOMPANY_KEY', model:'holo3-1-35b-a3b', tmo:70000, mt:2500 },
   'or-glm':   { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'~z-ai/glm-latest:free' , tmo:45000, mt:1400 },
   'or-ultra': { kind:'openai', url:'https://openrouter.ai/api/v1/chat/completions', key:'OPENROUTER_KEY', model:'nvidia/nemotron-3-ultra-550b-a55b:free' , tmo:45000 },
   'nv-nemotron':{ kind:'openai', url:'https://integrate.api.nvidia.com/v1/chat/completions', key:'NVIDIA_KEY', model:'nvidia/nemotron-3.5-lightning-30b-a3b' , tmo:45000 },
@@ -418,6 +419,7 @@ async function callGemini(p, key, body) {
 
 /* ---------------- التنفيذ على السيرفر (وكلاء بمفاتيح، رد فوري) ---------------- */
 const MEMBER_INFO = {
+  holo:     { name:'Holo3.1 (H Company)', role:'مهام الويب والكمبيوتر خطوة بخطوة' },
   groq:     { name:'Groq',     role:'الردّ السريع والمساعد العام' },
   'groq-qwen':{ name:'Qwen (Groq)', role:'الترجمة' },
   'groq-allam':{ name:'ALLaM (Groq)', role:'الكتابة بالعربي' },
