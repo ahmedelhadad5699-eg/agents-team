@@ -6,9 +6,20 @@
 <meta name="theme-color" content="#080d18">
 <title>مشكاة — فريق نبراس</title>
 <meta name="description" content="غرفة واحدة فيها وكلاء حقيقيين، كل واحد بيتكلم من موقعه بحساب أحمد.">
+<link rel="icon" href="./assets/app-icon-48.png" sizes="48x48" type="image/png">
+<link rel="icon" href="./assets/app-icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./assets/icon.svg">
+<link rel="apple-touch-icon" href="./assets/app-icon-180.png">
 <link rel="manifest" href="./manifest.webmanifest">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="مشكاة">
+<meta property="og:title" content="مشكاة — فريق نبراس">
+<meta property="og:description" content="٢٥ وكيل حقيقي و٨ غرف عمل في غرفة واحدة. كل وكيل بيتكلم من موقعه بحساب أحمد.">
+<meta property="og:image" content="https://ahmedelhadad5699-eg.github.io/mishkat/assets/brand-poster.jpg">
+<meta property="og:image:width" content="900">
+<meta property="og:image:height" content="900">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://ahmedelhadad5699-eg.github.io/mishkat/assets/brand-poster.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -313,8 +324,9 @@ body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;opa
  background:linear-gradient(180deg,rgba(17,31,51,.98),rgba(11,21,37,.97));border-bottom:1px solid rgba(217,184,115,.23)}
 .who{min-width:0;display:flex;flex-direction:column;gap:3px}
 .who h1{display:flex;align-items:center;gap:11px;margin:0;color:#f7f2e7;font-size:clamp(20px,2.4vw,25px);line-height:1.25;letter-spacing:.15px}
-.who h1:before{content:"";display:block;width:37px;height:37px;flex:0 0 37px;border-radius:12px;
- background:#172840 url('./assets/icon.svg') center/cover no-repeat;border:1px solid rgba(217,184,115,.48);box-shadow:0 5px 18px rgba(217,184,115,.12)}
+.who h1:before{content:"";display:block;width:37px;height:37px;flex:0 0 37px;border-radius:11px;
+ background:#0a1424 url('./assets/app-icon-192.png') center/cover no-repeat;border:1px solid rgba(217,184,115,.55);
+ box-shadow:0 5px 18px rgba(217,184,115,.16),inset 0 0 0 1px rgba(255,255,255,.04)}
 .who h1:after{content:"NEXUS";align-self:center;color:var(--nx-gold);font:700 9px/1 system-ui,sans-serif;letter-spacing:2px;border:1px solid rgba(217,184,115,.35);border-radius:5px;padding:5px 6px;direction:ltr}
 .who p{margin:0;color:#a9b8ca;font-size:11.5px;line-height:1.5;max-width:560px}
 .pill{min-height:42px;max-width:min(45vw,250px);padding:8px 13px;white-space:normal;line-height:1.35;
@@ -463,9 +475,29 @@ html.light .nx-stats b{color:#7E5C21}
 html.light .nx-stats,html.light .tabs,html.light .roster{scrollbar-color:#C6D0E2 transparent}
 html.light .nx-stats::-webkit-scrollbar-thumb,html.light .tabs::-webkit-scrollbar-thumb,html.light .roster::-webkit-scrollbar-thumb{background:#C6D0E2}
 
+/* ---------- هوية الملصق كشعار: أيقونة التطبيق + الملصق الكامل ---------- */
+.splash{display:none}
+@media (display-mode:standalone),(display-mode:fullscreen){
+  .splash{display:grid;place-items:center;position:fixed;inset:0;z-index:9999;background:#070d18;
+    animation:splashOut .55s ease 1.25s forwards;pointer-events:none}
+  .splash img{width:min(74vw,380px);height:auto;border-radius:30px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+
+.about{margin:22px 0 4px;padding-top:18px;border-top:1px solid #22344c;display:grid;gap:12px;justify-items:center;text-align:center}
+.about img{width:min(100%,300px);height:auto;border-radius:20px;border:1px solid rgba(217,184,115,.42);
+  box-shadow:0 16px 44px rgba(0,0,0,.45)}
+.about h3{margin:0;color:#f0dca8;font-size:15px}
+.about p{margin:0;color:#a9b8ca;font-size:12px;line-height:1.6;max-width:34ch}
+html.light .about{border-top-color:#DCE3EF}
+html.light .about h3{color:#7E5C21}
+html.light .about p{color:#5B6B84}
+html.light .about img{border-color:#DCC79A;box-shadow:0 14px 34px rgba(17,26,40,.16)}
+
 </style>
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true"><img src="./assets/brand-poster.jpg" alt="" width="900" height="900"></div>
 <a class="skip-link" href="#room">تخطّي إلى المحتوى</a>
 <header class="top">
   <div class="who">
@@ -528,6 +560,11 @@ html.light .nx-stats::-webkit-scrollbar-thumb,html.light .tabs::-webkit-scrollba
         <span>استخدم المفاتيح بدل المتصفح (اختياري)</span>
       </label>
       <p class="fine" id="modeHelp"></p>
+    </div>
+    <div class="about">
+      <img src="./assets/brand-poster-sm.jpg" alt="شعار مشكاة: مشكاة ذهبية مضيئة فوق كتاب مفتوح" width="640" height="640" loading="lazy" decoding="async">
+      <h3>مشكاة — فريق نبراس</h3>
+      <p>منصة الذكاء الاصطناعي التعاونية المتقدمة. ٢٥ وكيل حقيقي و٨ غرف عمل، كل وكيل بيرد من موقعه.</p>
     </div>
   </div>
 </section>
