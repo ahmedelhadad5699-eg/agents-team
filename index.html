@@ -448,6 +448,21 @@ html.light .nx-tag{color:#7E5C21}
 html.light .nx-stats span{background:#FBF6EA;border-color:#E3D2AC;color:#3A2E17}
 html.light .nx-stats b{color:#7E5C21}
 
+/* إشارة تمرير واضحة للشرايط الأفقية (شارات/تابات/رستر) */
+.nx-stats,.tabs,.roster{
+  scroll-snap-type:x proximity;
+  -webkit-mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);
+  mask-image:linear-gradient(to right,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);
+}
+.nx-stats>span,.tabs>.tab,.roster>.chip{scroll-snap-align:start}
+@media (max-width:520px){
+  .nx-stats,.tabs,.roster{scrollbar-width:thin;scrollbar-color:#3a506b transparent}
+  .nx-stats::-webkit-scrollbar,.tabs::-webkit-scrollbar,.roster::-webkit-scrollbar{height:3px;display:block}
+  .nx-stats::-webkit-scrollbar-thumb,.tabs::-webkit-scrollbar-thumb,.roster::-webkit-scrollbar-thumb{background:#3a506b;border-radius:99px}
+}
+html.light .nx-stats,html.light .tabs,html.light .roster{scrollbar-color:#C6D0E2 transparent}
+html.light .nx-stats::-webkit-scrollbar-thumb,html.light .tabs::-webkit-scrollbar-thumb,html.light .roster::-webkit-scrollbar-thumb{background:#C6D0E2}
+
 </style>
 </head>
 <body>
