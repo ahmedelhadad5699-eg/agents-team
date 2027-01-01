@@ -129,7 +129,7 @@
   }
   function num(n) { try { return Number(n).toLocaleString('ar-EG'); } catch (e) { return String(n); } }
   function fmtTime(ts) { try { return new Date(ts || Date.now()).toLocaleTimeString('ar-EG', { hour:'2-digit', minute:'2-digit' }); } catch (e) { return ''; } }
-  function scrollDown() { roomEl.scrollTop = roomEl.scrollHeight; }
+  function scrollDown() { try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) { roomEl.scrollTop = roomEl.scrollHeight; } }
 
   /* ---------- خطة الخطوات ---------- */
   function stepLabel(s) {
@@ -706,8 +706,7 @@
     if (input) {
       input.addEventListener('focus', function () {
         setTimeout(function () {
-          var r = document.getElementById('room');
-          if (r) r.scrollTop = r.scrollHeight;
+          try { window.scrollTo(0, document.documentElement.scrollHeight); } catch (e) {}
           sync();
         }, 260);
       });
@@ -760,4 +759,3 @@
     R.startPolling(400);
   });
 })();
-
