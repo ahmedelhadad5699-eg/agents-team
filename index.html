@@ -106,11 +106,13 @@ function add(m,text,cls,via){var el=document.createElement('div');el.className='
  room.appendChild(el);down(cls==='me');return el;}
 function byId(id){return MEMBERS.filter(function(m){return m.id===id;})[0];}
 function ask(id,task){var m=byId(id);
- if(m&&m.needKey){var e0=add(m,'','err','');e0.querySelector('div:last-child').textContent='محتاج مفتاح على الريلاي عشان يرد. لما المفتاح يتضاف هيرد، ولحد ما يحصل مش هرد باسمه بموديل تاني.';return Promise.resolve();}
+ if(m&&m.needKey){var e0=add(m,'','err','');e0.querySelector('div:last-child').textContent='محتاج مفتاح على الريلاي عشان يرد. لما المفتاح يتضاف هيرد، ولحد ما يحصل مش هرد باسمه بموديل تاني.';return Promise.resolve({id:id,text:''});}
  var el=add(m,'بيفكّر وبيجهّز الرد…','thinking','السيرفر');
  var ctl=(typeof AbortController!=='undefined')?new AbortController():null;
  var killer=ctl?setTimeout(function(){try{ctl.abort();}catch(e){}},45000):null;
- var body={provider:(m&&m.via)||id,messages:[{role:'user',content:task}]};
+ /* السياق المشترك: آخر رسائل الغرفة بأسماء أصحابها. رسالة العضو نفسه لسه thinking فمبتدخلش */
+ var ctx=roomContext();
+ var body={provider:(m&&m.via)||id,messages:[{role:'user',content:(ctx?'آخر اللي اتقال في الغرفة (اسم المتكلم: الرسالة):\n'+ctx+'\n\n':'')+task}]};
  if(m&&m.system)body.system=m.system;
  var nim={qwen:'qwen/qwen4-35b-a3b'}[id];if(nim){body.provider='nv-ultra';body.model=nim;}
  return fetch(RELAY+'/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal:ctl?ctl.signal:undefined})
@@ -120,9 +122,9 @@ function ask(id,task){var m=byId(id);
    var t=(j&&j.text)||'';
    if(t){el.querySelector('div:last-child').textContent=t;}
    else{var e=(j&&j.error&&j.error.message)||'مفيش رد وصل';el.classList.add('err');el.querySelector('div:last-child').textContent='مردش: '+e;}
-   down();})
+   down();return {id:id,text:t};})
  .catch(function(e){if(killer)clearTimeout(killer);el.classList.remove('thinking');el.classList.add('err');
-   el.querySelector('div:last-child').textContent=(e&&e.name==='AbortError')?'المزوّد مردش في ٤٥ ثانية':'ما قدرش يرد دلوقتي ('+((e&&e.message)||'شبكة')+')';});}
+   el.querySelector('div:last-child').textContent=(e&&e.name==='AbortError')?'المزوّد مردش في ٤٥ ثانية':'ما قدرش يرد دلوقتي ('+((e&&e.message)||'شبكة')+')';return {id:id,text:''};});}
 var seen={};
 function loadMousa(){fetch('./mousa-outbox.json?ts='+Date.now()).then(function(r){return r.json();}).then(function(list){
  (list||[]).forEach(function(m){if(m.id&&!seen[m.id]){seen[m.id]=1;add(byId('mousa'),m.text,'','تنسيق');}});}).catch(function(){});}
@@ -174,18 +176,71 @@ function callee(t){var n=norm(t).replace(/^\s*@\s*/,'');
  for(var i=0;i<MEMBERS.length;i++){var m=MEMBERS[i];if(!m.call)continue;var c=norm(m.call);
   if(n.indexOf(c)===0){var rest=n.slice(c.length);if(rest===''||/^[\s:،,]/.test(rest))return m;}}
  return null;}
-function roomContext(){return [].slice.call(room.querySelectorAll('.msg:not(.thinking)')).slice(-20).map(function(el){
- var b=el.querySelector('.head b');var d=el.querySelector('.head ~ div');return (b?b.textContent:'')+': '+(d?d.textContent:'');}).join('\n');}
-function routeTo(m,t){
- var task='انت عضو في فريق مشكاة، وأحمد المدير طلب: '+t+'\nفكّر وجهّز ردك بنفسك ورد بسرعة وبشكل عملي.';
- if(m.id!=='memory-keeper')return ask(m.id,task);
+/* ---------- الحوار بين الأعضاء: حدود ثابتة ---------- */
+var CHAIN_MAX_ROUNDS=3,CHAIN_MAX_CALLS=6,CTX_MSGS=12,CTX_CHARS=600;
+function roomContext(){return [].slice.call(room.querySelectorAll('.msg:not(.thinking):not(.err):not(.queued):not(.sys)')).slice(-CTX_MSGS).map(function(el){
+ var b=el.querySelector('.head b');var d=el.querySelector('.head ~ div');var tx=String((d&&d.textContent)||'');
+ if(tx.length>CTX_CHARS)tx=tx.slice(0,CTX_CHARS)+'…';
+ return (b?b.textContent:'')+': '+tx;}).join('\n');}
+/* الأعضاء اللي بيردوا بموديل عن طريق الريلاي بس: مش محتاجين مفتاح، ومش قنوات حقيقية (إنستنكت/هايڤ/جيت هاب) */
+function relayMembers(){return MEMBERS.filter(function(m){return m.server&&!m.needKey&&!m.real;});}
+function mentionsIn(text){var n=norm(text),keys=[],out=[];
+ relayMembers().forEach(function(m){[m.name,m.call].forEach(function(k){if(k)keys.push({m:m,k:norm(k)});});});
+ keys.sort(function(a,b){return b.k.length-a.k.length;});
+ for(var at=n.indexOf('@');at>=0;at=n.indexOf('@',at+1)){
+  var rest=n.slice(at+1).replace(/^\s+/,'');
+  for(var i=0;i<keys.length;i++){var c=keys[i];
+   if(rest.indexOf(c.k)===0&&!/[a-z0-9؀-ۿ]/.test(rest.charAt(c.k.length))){if(out.indexOf(c.m)<0)out.push(c.m);break;}}}
+ return out;}
+function nextInOrder(fromId,spoken){var list=relayMembers(),i=-1;
+ list.forEach(function(m,k){if(m.id===fromId)i=k;});
+ for(var s=1;s<=list.length;s++){var m=list[(i+s+list.length)%list.length];if(m.id!==fromId&&!spoken[m.id])return m.id;}
+ return null;}
+function callMember(id,t,handoff){
+ var task=handoff?'انت عضو في فريق مشكاة. أحمد المدير طلب: '+t+'\nالأعضاء اللي فوق ردّوا. ادخل في الحوار بجملة أو جملتين عمليين، ومتكرّرش اللي اتقال.'
+  :'انت عضو في فريق مشكاة، وأحمد المدير طلب: '+t+'\nفكّر وجهّز ردك بنفسك ورد بسرعة وبشكل عملي، وتعاون مع الأقسام التانية لو محتاج.';
+ if(id!=='memory-keeper')return ask(id,task);
  /* أمين الذاكرة: بيقرا الذاكرة بس (GET) ويلخّص الغرفة، ومش بيكتب فيها */
  return fetch(RELAY+'/q/memory').then(function(r){return r.json();}).then(function(j){
-   return (j.memory||[]).filter(function(it){return it&&it.text&&!/^(ASK|REPLY)\|/.test(it.text);}).slice(-10).map(function(it){return '- '+it.text;}).join('\n');
+  return (j.memory||[]).filter(function(it){return it&&it.text&&!/^(ASK|REPLY)\|/.test(it.text);}).slice(-10).map(function(it){return '- '+it.text;}).join('\n');
  }).catch(function(){return '';}).then(function(mem){
-   return ask(m.id,'الرسائل اللي في الغرفة دلوقتي:\n'+roomContext()+(mem?'\n\nملاحظات محفوظة في الذاكرة:\n'+mem:'')+'\n\nلخّص اللي اتقال وما اتقرر فيه.');
- });
-}
+  return ask(id,'لخّص اللي اتقال وما اتقرر فيه.'+(mem?'\n\nملاحظات محفوظة في الذاكرة:\n'+mem:''));
+ });}
+/* سلسلة الردود: الرد الأول (الكل أو عضو بالاسم)، وبعدين كل عضو يرد يسلّم للي بعده:
+   - لو ذكر @اسم عضو تاني، الاسم ده يرد بعده.
+   - لو مذكرش حد وفي وضع "الكل"، العضو اللي بعده في الترتيب ياخد الدور.
+   حدود: ٣ جولات، و٦ ردود كحد أقصى لكل رسالة، ومفيش عضو يكلّم نفسه. وزرار "وقّف" يوقف الجولات الجاية. */
+function runChain(ids,t,mode){
+ var st={calls:0,stopped:false,ended:false,spoken:{},bar:null,txt:null,btn:null,budget:false};
+ function showBar(){
+  if(st.bar||st.ended)return;
+  st.bar=document.createElement('div');st.bar.className='msg sys chain';
+  st.bar.innerHTML='<span class="chaintxt">الأعضاء بيتكلموا مع بعض…</span> <button type="button" class="ghost chainstop">وقّف الحوار</button>';
+  st.txt=st.bar.querySelector('.chaintxt');st.btn=st.bar.querySelector('.chainstop');
+  st.btn.style.minHeight='36px';
+  st.btn.addEventListener('click',function(){if(st.ended)return;st.stopped=true;endBar('وقّفت الحوار بطلبك. اللي اتردّ لحد دلوقتي فوق.');});
+  room.appendChild(st.bar);down();}
+ function endBar(text){if(st.ended)return;st.ended=true;
+  if(st.bar){st.txt.textContent=text;st.btn.style.display='none';down();}}
+ function play(list,r,handoff){
+  list=list.filter(function(id,i){return list.indexOf(id)===i;});
+  list.forEach(function(id){st.spoken[id]=1;});st.calls+=list.length;
+  return Promise.all(list.map(function(id){return callMember(id,t,handoff);})).then(function(results){
+   if(st.stopped)return;
+   var next=[];
+   results.forEach(function(res){
+    if(!res||!res.text)return;
+    var hit=mentionsIn(res.text).filter(function(m){return m.id!==res.id;});
+    var to=hit.length?hit[0].id:(mode==='all'?nextInOrder(res.id,st.spoken):null);
+    if(to&&to!==res.id&&next.indexOf(to)<0)next.push(to);});
+   if(!next.length)return endBar(st.budget?'وقف الحوار عند '+CHAIN_MAX_CALLS+' ردود (حد الميزانية لكل رسالة).':'الحوار خلص.');
+   if(r>=CHAIN_MAX_ROUNDS)return endBar('وقف الحوار عند '+CHAIN_MAX_ROUNDS+' جولات (الحد الأقصى لكل رسالة).');
+   var left=CHAIN_MAX_CALLS-st.calls;
+   if(left<=0)return endBar('وقف الحوار عند '+CHAIN_MAX_CALLS+' ردود (حد الميزانية لكل رسالة).');
+   if(next.length>left){next=next.slice(0,left);st.budget=true;}
+   showBar();
+   return play(next,r+1,true);});}
+ return play(ids,1,false);}
 function submitText(t){
  add({name:'أحمد',role:'المدير',dept:'الرئيس التنفيذي'},t,'me');
  var wantsReal=/^@?(إنستنكت|انستنكت|instinct)/.test(t)||/أدوات جيت هاب/.test(t);
@@ -194,9 +249,8 @@ function submitText(t){
  var wantsHyv=/(^\s*|@\s*|يا\s+)(هايڤ|هايف)(?=$|[\s:،,؟?!.])/.test(t);
  if(wantsHyv){askReal(t.indexOf('@هايڤ')>=0?t:'@هايڤ '+t,'hyv');busy=false;flushNext();return Promise.resolve();}
  var target=callee(t);
- if(target)return routeTo(target,t);
- var task='انت عضو في فريق مشكاة، وأحمد المدير طلب: '+t+'\nفكّر وجهّز ردك بنفسك ورد بسرعة وبشكل عملي، وتعاون مع الأقسام التانية لو محتاج.';
- return Promise.all(['nv-ultra','groq','nv-nano'].map(function(id){return ask(id,task);}));
+ if(target)return runChain([target.id],t,'target');
+ return runChain(['nv-ultra','groq','nv-nano'],t,'all');
 }
 document.getElementById('composer').addEventListener('submit',function(e){e.preventDefault();
  var inp=document.getElementById('input'),t=inp.value.trim();if(!t)return;inp.value='';
