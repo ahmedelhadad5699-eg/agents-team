@@ -674,6 +674,7 @@ export default {
       const driverOnly = ['/q/event', '/q/hello', '/q/pending', '/q/keys', '/q/send'];
       if (driverOnly.indexOf(url.pathname) >= 0) {
         const okDriver = await driverOk(req, env);
+        if (sub === '/send' && u && !u.canSend) return fail('read_only', 'صلاحيتك قراءة فقط — مش مسموح لك تبعت', 403, origin);
         const okUserSend = (sub === '/send' && u && u.canSend);
         if (!okDriver && !okUserSend) return fail('forbidden', 'توكن الدرايفر غلط', 403, origin);
       }
