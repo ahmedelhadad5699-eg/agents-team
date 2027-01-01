@@ -1,0 +1,80 @@
+name: build-apk
+
+# Builds the Mishkat Android app (a WebView wrapper around the live site).
+# - Every run uploads the APK as a workflow artifact.
+# - Runs on main and manual runs also update the "apk-latest" GitHub Release,
+#   so the APK has a public download link: .../releases/download/apk-latest/mishkat.apk
+# The APK is debug-signed (for sideloading only, not for the Play Store).
+
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Install Android SDK parts
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Build the debug APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Keep the APK as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mishkat-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Update the apk-latest release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk mishkat.apk
+          if gh release view apk-latest > /dev/null 2>&1; then
+            gh release upload apk-latest mishkat.apk --clobber
+          else
+            gh release create apk-latest mishkat.apk \
+              --prerelease \
+              --target "$GITHUB_SHA" \
+              --title "مشكاة - APK للأندرويد" \
+              --notes "ملف التطبيق للأندرويد (نسخة تجريبية، مُوقّعة بمفتاح التطوير للتثبيت المباشر). فعّل التثبيت من مصادر غير معروفة قبل التثبيت."
+          fi
